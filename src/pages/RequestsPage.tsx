@@ -316,11 +316,6 @@ export function RequestsPage() {
           <h1>Approvals</h1>
           <div className="sub">{subtitle}</div>
         </div>
-        <div className="right">
-          <button className="btn" onClick={load}>
-            <Icon name="refresh" size={14} /> Refresh
-          </button>
-        </div>
       </div>
 
       <div className="card">

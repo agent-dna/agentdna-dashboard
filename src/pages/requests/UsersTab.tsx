@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Icon } from "../../components/Icon";
 import { DataTable, type DataTableColumn } from "../../components/DataTable";
 import { Pagination } from "../../components/Pagination";
 import { listUsers, type OrgUser, type PagedUsers } from "../../api/users";
 import { ApiError } from "../../api/client";
-import { useAuth } from "../../context/AuthContext";
 
 /** Rows per page when the server hands back the whole list and we page it here. */
 const PAGE_SIZE = 10;
@@ -21,14 +19,11 @@ function fmtDate(s: string) {
 }
 
 export function UsersTab() {
-  const { user } = useAuth();
-  const isAdmin = !!user?.is_admin;
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [res, setRes] = useState<PagedUsers | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
 
   // /users-list pages on the server when it can; when it sends the whole list at once we page it
   // here instead, and then page changes don't need another fetch.
@@ -55,7 +50,7 @@ export function UsersTab() {
       })
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [fetchPage, reload]);
+  }, [fetchPage]);
 
   // A shrinking list (or a refresh) can leave us past the last page.
   useEffect(() => {
@@ -91,12 +86,6 @@ export function UsersTab() {
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Pagination page={page} totalPages={totalPages} total={total} pageSize={pageSize} loading={loading} inline onChange={setPage} />
-          {/* Admins get neither Refresh nor Add user here. */}
-          {!isAdmin && (
-            <button className="btn" onClick={() => setReload((n) => n + 1)}>
-              <Icon name="refresh" size={14} /> Refresh
-            </button>
-          )}
         </div>
       </div>
 

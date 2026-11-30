@@ -218,25 +218,14 @@ export function HomePage() {
   // /intent-list as is: one call, no per-intent /interactions-list and no org directory.
   const intentsState = useIntentsPaged(intentsPage, { enrich: false });
   const threatsListState = useThreatsListPaged(threatsPage);
-  const topThreatsState = useTopThreats();
-  const { data: topThreats, error: topThreatsError } = topThreatsState;
+  const { data: topThreats, error: topThreatsError } = useTopThreats();
   // Only the card's list is capped — the severity totals below still sum every code.
   const topThreatsShown = useMemo(
     () => [...(topThreats || [])].sort((a, b) => b.count - a.count).slice(0, TOP_THREATS_LIMIT),
     [topThreats],
   );
   const seriesState = useSeries(series);
-  const agentsAppsState = useAgentsAppsMetrics();
-  const { data: agentsAppsMetrics } = agentsAppsState;
-  // Refresh: reload everything the page shows.
-  const refreshAll = () => {
-    homeState.refetch();
-    intentsState.refetch();
-    threatsListState.refetch();
-    topThreatsState.refetch();
-    seriesState.refetch();
-    agentsAppsState.refetch();
-  };
+  const { data: agentsAppsMetrics } = useAgentsAppsMetrics();
 
   const metrics = homeState.data;
   const intents = intentsState.data.items;
@@ -473,10 +462,6 @@ export function HomePage() {
           </div>
         </div>
         <div className="right">
-          <button className="btn" onClick={refreshAll}>
-            <Icon name="refresh" size={14} />
-            Refresh
-          </button>
           <button className="btn primary" onClick={handleExport}>
             <Icon name="download" size={14} />
             Export

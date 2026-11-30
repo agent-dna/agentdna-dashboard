@@ -196,7 +196,8 @@ export function AgentsToolsPage() {
 
       <div className="metrics">
         <MetricTile label="Total Agents" value={agentCount} icon="agents" sparkColor="#2563EB" spark={[]} />
-        <MetricTile label="Total Apps" value={noAgents ? 0 : m.totalApps} icon="box" sparkColor="#0A2240" spark={[]} />
+        {/* Same source as the Apps tab and list: /tools-list's total. */}
+        <MetricTile label="Total Apps" value={toolsTotal} icon="box" sparkColor="#0A2240" spark={[]} />
         <MetricTile
           label="Total Interactions"
           value={noAgents ? 0 : m.totalInteractions.toLocaleString()}
@@ -245,7 +246,7 @@ export function AgentsToolsPage() {
             interactions: a.totalInteractions,
             threats: a.totalThreats,
           }))}
-          totalApps={agentsAppsMetrics.metrics.totalApps}
+          totalApps={toolsTotal}
           rowHref={(r) => `/tools/${encodeURIComponent(r.name)}`}
           onViewAll={() => navigate("/agents", { state: { tab: "tools" } })}
         />
