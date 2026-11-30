@@ -60,7 +60,14 @@ export function AgentDetailPage() {
   const [credentialsPage, setCredentialsPage] = useState(1);
   const creds = usePresentedCredentials({ kind: "agent", id: agentId }, credentialsPage);
   // const { data: tools } = useAgentTools(agentId);
-  const { data: history } = useAgentPolicyHistory(agentId);
+  const historyState = useAgentPolicyHistory(agentId);
+  const { data: history } = historyState;
+  // View policy always shows the chain's newest update (/agent-policy-update), the same one the
+  // Policy History tab ends on. /agent-info's `policy` is only the fallback for an agent with no history.
+  const latestPolicy = (history?.history ?? []).reduce<PolicyHistoryEntry | null>(
+    (best, h) => (!best || h.time > best.time ? h : best),
+    null,
+  );
   const openHistoryRevision = (entry: PolicyHistoryEntry) => {
     setHistoryOpen(entry);
     setHistoryPolicy(null);
@@ -330,7 +337,7 @@ export function AgentDetailPage() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <button className="btn" onClick={() => setViewPolicyOpen(true)}>
+            <button className="btn" onClick={() => (latestPolicy ? openHistoryRevision(latestPolicy) : setViewPolicyOpen(true))}>
               <Icon name="eye" size={14} />
               View policy
             </button>
@@ -518,6 +525,7 @@ export function AgentDetailPage() {
         onSuccess={() => {
           setPolicyOpen(false);
           agentState.refetch();
+          historyState.refetch();
         }}
       />
       <ViewPolicyModal
