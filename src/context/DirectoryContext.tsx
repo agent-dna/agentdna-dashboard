@@ -70,11 +70,6 @@ export function DirectoryProvider({ children }: { children: ReactNode }) {
       }),
     ]).then(([a, t, u]) => {
       if (cancelled) return;
-      console.group("[Directory] loaded");
-      console.log(`agents (${a.length}):`, a);
-      console.log(`tools (${t.length}):`, t);
-      console.log(`users (${u.length}):`, u);
-      console.groupEnd();
       setLoaded({ session, agents: a, tools: t, users: u });
       // Fill api.ts's mirror before signalling waitForDirectoryReady(): its waiters resume
       // before React re-renders, so the mirror effect below would land too late for them.

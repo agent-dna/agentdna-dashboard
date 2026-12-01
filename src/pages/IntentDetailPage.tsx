@@ -35,6 +35,8 @@ export function IntentDetailPage() {
   const navigate = useNavigate();
   const { openDrawer } = useDrawer();
   const resolve = useResolveName();
+  // Before the early returns below: hooks must run on every render.
+  const userPathOf = useUserPath();
 
   /**
    * Owner label: /intent-info's initiatorName, otherwise its full initiatorDID (not the
@@ -114,7 +116,6 @@ export function IntentDetailPage() {
     refetchIntentReview();
   };
 
-  const userPathOf = useUserPath();
   /**
    * Participants route to their own detail page when the directory knows what
    * they are; apps without a resolvable kind still fall back to the drawer.

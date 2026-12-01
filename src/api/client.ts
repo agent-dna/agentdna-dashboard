@@ -74,7 +74,6 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   const reqStartedAt = performance.now();
-  console.log(`[REQUEST ${method} ${url.pathname}${url.search}] sent at ${new Date().toISOString()}`, body ?? {});
 
   let res: Response;
   try {
@@ -124,7 +123,6 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     throw new ApiError(payload?.message || `HTTP ${res.status}`, res.status, payload?.data);
   }
 
-  console.log(`[REQUEST ${method} ${url.pathname}${url.search}] succeeded after ${elapsed.toFixed(0)}ms →`, payload?.data);
   return payload.data;
 }
 
@@ -163,6 +161,5 @@ export async function apiUpload<T>(
     throw new ApiError(payload?.message || `HTTP ${res.status}`, res.status, payload?.data);
   }
 
-  console.log(`[${method} ${path}]`, payload?.data);
   return payload.data;
 }

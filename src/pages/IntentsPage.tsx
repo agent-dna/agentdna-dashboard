@@ -19,7 +19,6 @@ import type { Intent, IntentReviewStatus } from "../types";
 import { InspectButton } from "../components/InspectButton";
 
 export function IntentsPage() {
-  const [filter, setFilter] = useState<"all" | "threats" | "safe">("all");
   const [page, setPage] = useState(1);
   const resolve = useResolveName();
   const { refetch: refetchIntentReview } = useIntentReview();
@@ -56,10 +55,6 @@ export function IntentsPage() {
     intentsState.refetch();
     refetchIntentReview();
   };
-
-  let rows = intents;
-  if (filter === "threats") rows = rows.filter((r) => r.threats > 0);
-  if (filter === "safe") rows = rows.filter((r) => r.threats === 0);
 
   // Distinct participants org-wide, from /agents-apps-metrics.
   //
@@ -192,20 +187,7 @@ export function IntentsPage() {
 
       <div className="card">
         <div className="tb-toolbar">
-          <div className="filters">
-            <div className="seg">
-              <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>
-                All
-              </button>
-              <button className={filter === "threats" ? "active" : ""} onClick={() => setFilter("threats")}>
-                With incidents
-              </button>
-              <button className={filter === "safe" ? "active" : ""} onClick={() => setFilter("safe")}>
-                Safe
-              </button>
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginLeft: "auto" }}>
             <Pagination page={page} totalPages={totalPages} total={total} pageSize={pageSize} inline onChange={setPage} />
           </div>
         </div>
@@ -214,7 +196,7 @@ export function IntentsPage() {
           <DataTable
             onRowClick={(r) => navigate(`/intents/${r.id}`)}
             columns={cols}
-            rows={rows}
+            rows={intents}
             emptyText="No intents yet"
           />
         </div>

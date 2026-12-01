@@ -150,18 +150,14 @@ export function RequestsPage() {
     if (showDeployModal) {
       setDeploy({ open: true, phase: "loading", agentName: r.agentName });
     }
-    console.log(`[approve] clicked → requestID=${r.requestID} requestType=${r.requestType} status=${status}`);
 
     const startedAt = performance.now();
     try {
-      let response: unknown;
       if (r.requestType === "deploy_agent") {
-        response = await submitAgentCreationResult(r.requestID, status);
+        await submitAgentCreationResult(r.requestID, status);
       } else {
-        response = await submitAccessRequestResult(r.requestID, status);
+        await submitAccessRequestResult(r.requestID, status);
       }
-      const apiElapsed = performance.now() - startedAt;
-      console.log(`[approve] response received in ${apiElapsed.toFixed(0)}ms →`, response);
       if (showDeployModal) {
         setDeploy((d) => ({ ...d, phase: "done" }));
       }
