@@ -7,6 +7,7 @@ import { IntentDetailPanel } from "../observability/IntentDetailPanel";
 import { loadIntentDetail } from "../observability/intentDetail";
 import { useObsQuery } from "../observability/useObsQuery";
 import { DestinationsPanel } from "./DestinationsPanel";
+import { useUserPath } from "../../lib/userLinks";
 import type { TraceHop, TraceModel, TraceNode } from "./traceModel";
 
 /**
@@ -76,13 +77,14 @@ export const FlowDetailBox = forwardRef<HTMLElement, Props>(function FlowDetailB
 
   const current = isPartyTab(tab) ? shown(tab) : undefined;
   const hasDestinations = model.nodes.some((n) => n.dest);
+  const userPathOf = useUserPath();
   const pagePath =
     tab === "intent"
       ? `/intents/${intentId}`
       : tab === "dest" || !current?.did
         ? null
         : tab === "user"
-          ? `/users/${encodeURIComponent(current.did)}`
+          ? userPathOf(current.did)
           : tab === "agent"
             ? `/agents/${encodeURIComponent(current.did)}`
             : // The app page looks apps up by name, as the observability box links to it.

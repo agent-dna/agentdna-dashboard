@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { useAuth } from "../context/AuthContext";
+import { userPath } from "../lib/userLinks";
 import { fetchTokenUsage, type TokenUsage } from "../api/keys";
 import { fetchUserProfile, fetchAdminProfile, updatePassword, MIN_PASSWORD_LENGTH, type UserProfile, type AdminProfile } from "../api/profile";
 import { ApiError } from "../api/client";
@@ -147,7 +148,8 @@ export function ProfilePage() {
             <button
               type="button"
               className="btn primary"
-              onClick={() => navigate(`/${user.is_admin ? "admins" : "users"}/${encodeURIComponent(user.did)}`)}
+              // Admins open /admins/:id; a user opens their own profile by their /session email.
+              onClick={() => navigate(user.is_admin ? `/admins/${encodeURIComponent(user.did)}` : userPath(user.email || user.did))}
             >
               <Icon name="activity" size={14} />
               View my activity

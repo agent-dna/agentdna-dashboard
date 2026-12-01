@@ -7,7 +7,7 @@ import { DeployAgentModal, type DeployPhase } from "../components/forms/DeployAg
 import { useAuth } from "../context/AuthContext";
 import { useResolveName } from "../context/DirectoryContext";
 import { ApiError } from "../api/client";
-import { fetchUserInfo } from "../data/api";
+import { useMyDids } from "../lib/userLinks";
 import {
   listAccessRequestsForOrg,
   listAccessRequestsForUser,
@@ -66,17 +66,7 @@ export function RequestsPage() {
 
   // A user can hold several DIDs, so "created by me" checks all of them, not just the primary.
   // Admins can edit any pending request, so only regular users need the list.
-  const [myDids, setMyDids] = useState<string[]>([]);
-  useEffect(() => {
-    if (!user?.did || isAdmin) return;
-    let live = true;
-    fetchUserInfo(user.did)
-      .then((r) => live && r && setMyDids(r.user.dids))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [user?.did, isAdmin]);
+  const myDids = useMyDids();
 
   const [tab, setTab] = useState<TabKey>("creation");
   const [page, setPage] = useState(1);

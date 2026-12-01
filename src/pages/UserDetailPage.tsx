@@ -18,12 +18,14 @@ import { UserApplicationsTable } from "../components/UserApplicationsTable";
 import { RevokeUserModal } from "../components/forms/RevokeUserModal";
 import { useAuth } from "../context/AuthContext";
 import type { DeployedAgent } from "../data/api";
+import { ApiError } from "../api/client";
 import type { Intent } from "../types";
 
 type Tab = "intents" | "threats" | "agents" | "credentials" | "applications";
 
 /**
  * A user's page (/users/:userId, from /user-info), or with `kind="admin"` an admin's
+ * (`:userId` is the user's email, or a DID where only that is known; see lib/userLinks),
  * (/admins/:adminId, from /admins/:id, which returns the same shape). An admin's page has no
  * Users list to go back to and no revoke/whitelist (/admins/:id doesn't return `status`).
  */
@@ -47,7 +49,7 @@ export function UserDetailPage({ kind = "user" }: { kind?: "user" | "admin" }) {
 
   const [revokeOpen, setRevokeOpen] = useState(false);
 
-  const { data: result, loading, refetch } = useUserInfo(
+  const { data: result, loading, error, refetch } = useUserInfo(
     // The page has no interactions table, so the interactions section always asks for page 1.
     userId, 1, intentsPage, threatsPage, agentsPage, kind,
   );
@@ -63,8 +65,18 @@ export function UserDetailPage({ kind = "user" }: { kind?: "user" | "admin" }) {
     );
   }
 
-  // ─── Not found / no data ─────────────────────────────────────────────────
+  // ─── Not found / not allowed / timed out ─────────────────────────────────
   if (!result) {
+    const status = error instanceof ApiError ? error.status : 0;
+    const what = isAdminPage ? "Admin" : "User";
+    const failure =
+      status === 403
+        ? { title: "You can't view this profile", text: "Only admins can open other users' profiles.", retry: false }
+        : status === 404 || !error
+          ? { title: `${what} not found`, text: `No such ${what.toLowerCase()} in this org.`, retry: false }
+          : status === 504
+            ? { title: "This is taking too long", text: "The server didn't answer in time.", retry: true }
+            : { title: `Couldn't load this ${what.toLowerCase()}`, text: error?.message || "Something went wrong.", retry: true };
     return (
       <div className="page">
         {/* Breadcrumb */}
@@ -77,27 +89,20 @@ export function UserDetailPage({ kind = "user" }: { kind?: "user" | "admin" }) {
         </div>
 
         <div className="stub">
-          <h2>{isAdminPage ? "Admin not found" : "User not found"}</h2>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, marginTop: 6, color: "var(--fg-muted)" }}>{userId}</div>
-          <button className="btn" style={{ marginTop: 16 }} onClick={goBack}>
-            <Icon name="arrowRight" size={14} style={{ transform: "rotate(180deg)" }} /> {isAdminPage ? "Go back" : "Back to users"}
-          </button>
-        </div>
-
-        {/* Coming soon notice */}
-        {!isAdminPage && <div className="card" style={{ marginTop: 20, padding: "28px 28px" }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 10, background: "rgba(37,99,235,0.08)", border: "1px solid rgba(37,99,235,0.16)", display: "grid", placeItems: "center", flexShrink: 0 }}>
-              <Icon name="activity" size={18} style={{ color: "var(--accent)" }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--fg)", marginBottom: 4 }}>API endpoint required</div>
-              <div style={{ fontSize: 13, color: "var(--fg-muted)", lineHeight: 1.6, maxWidth: 500 }}>
-                PAGE NOT FOUND 
-              </div>
-            </div>
+          <h2>{failure.title}</h2>
+          <div style={{ fontSize: 13, marginTop: 6, color: "var(--fg-muted)" }}>{failure.text}</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, marginTop: 6, color: "var(--fg-faint)" }}>{userId}</div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "center", marginTop: 16 }}>
+            {failure.retry && (
+              <button className="btn primary" onClick={refetch}>
+                <Icon name="refresh" size={14} /> Try again
+              </button>
+            )}
+            <button className="btn" onClick={goBack}>
+              <Icon name="arrowRight" size={14} style={{ transform: "rotate(180deg)" }} /> {isAdminPage ? "Go back" : "Back to users"}
+            </button>
           </div>
-        </div>}
+        </div>
       </div>
     );
   }
@@ -265,7 +270,13 @@ export function UserDetailPage({ kind = "user" }: { kind?: "user" | "admin" }) {
               <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 600, letterSpacing: "-0.02em", color: "var(--fg)" }}>
                 {displayName}
               </h1>
-              {hasStatus ? (
+              {hasStatus && !user.userID ? (
+                // No DID yet: /user-info reports status false, but the user isn't revoked, just not set up.
+                <span className="chip warn" title="This user has no DID yet, so they have no activity">
+                  <span className="dot-status warn" />
+                  no DID yet
+                </span>
+              ) : hasStatus ? (
                 <span
                   className={`chip ${revoked ? "threat" : "safe"}`}
                   // The backend also reports false when it can't reach the admin server.
@@ -284,11 +295,15 @@ export function UserDetailPage({ kind = "user" }: { kind?: "user" | "admin" }) {
             </div>
 
             {/* Every DID the user holds: the primary shows, the rest open from the arrow. */}
-            <UserDids dids={user.dids} primary={user.userID} />
+            {user.dids.length > 0 ? (
+              <UserDids dids={user.dids} primary={user.userID || user.dids[user.dids.length - 1]} />
+            ) : (
+              <div style={{ fontSize: 12.5, color: "var(--fg-muted)", marginBottom: 14 }}>No DID yet, so nothing to show below.</div>
+            )}
 
             {/* Info grid */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 24, borderTop: "1px solid var(--line)", paddingTop: 16 }}>
-              <InfoStat label="Email" value={user.userName} />
+              <InfoStat label="Email" value={user.email || user.userName} />
               <InfoStat label="Joined" value={timeAgo(user.createdMinsAgo)} />
               <InfoStat label="Agents Deployed" value={user.totalAgentsDeployed} mono />
             </div>
@@ -379,7 +394,7 @@ export function UserDetailPage({ kind = "user" }: { kind?: "user" | "admin" }) {
       {canChangeStatus && (
         <RevokeUserModal
           open={revokeOpen}
-          userEmail={user.userName}
+          userEmail={user.email || user.userName}
           userName={displayName}
           mode={revoked ? "whitelist" : "revoke"}
           onClose={() => setRevokeOpen(false)}

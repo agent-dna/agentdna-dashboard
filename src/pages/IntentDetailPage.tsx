@@ -7,6 +7,7 @@ import { DataTable, type DataTableColumn } from "../components/DataTable";
 import { EntityCell } from "../components/EntityCell";
 import { EntityLink } from "../components/EntityLink";
 import { entityPath } from "../lib/entityLinks";
+import { useUserPath } from "../lib/userLinks";
 import { useResolveName, shortDid } from "../context/DirectoryContext";
 import { InfoStat } from "../components/InfoStat";
 import { StatusPicker } from "../components/StatusPicker";
@@ -113,12 +114,20 @@ export function IntentDetailPage() {
     refetchIntentReview();
   };
 
+  const userPathOf = useUserPath();
   /**
    * Participants route to their own detail page when the directory knows what
    * they are; apps without a resolvable kind still fall back to the drawer.
    */
   const openParticipant = (p: IntentParticipant) => {
-    const to = entityPath(resolve(p.entity.id).kind ?? (p.type === "agent" ? "agent" : undefined), p.entity.id);
+    const kind = resolve(p.entity.id).kind ?? (p.type === "agent" ? "agent" : undefined);
+    if (kind === "user") {
+      // A user's page only opens when the viewer may see it; otherwise there's nothing to open.
+      const to = userPathOf(p.entity.id);
+      if (to) navigate(to);
+      return;
+    }
+    const to = entityPath(kind, p.entity.id);
     if (to) navigate(to);
     else openDrawer("tool", p.entity as unknown as Tool);
   };
@@ -238,15 +247,15 @@ export function IntentDetailPage() {
                       }}
                     >
                       {/* The initiator is always a user, so it links to their page — same as the agent page's owner. */}
-                      {intent.initiator.id ? (
+                      {userPathOf(intent.initiator.id) ? (
                         <a
-                          href={`/users/${encodeURIComponent(intent.initiator.id)}`}
+                          href={userPathOf(intent.initiator.id)!}
                           title={owner.isDid ? owner.text : `Open ${owner.text}'s page`}
                           onClick={(e) => {
                             // Let modified clicks (new tab, etc.) behave natively.
                             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                             e.preventDefault();
-                            navigate(`/users/${encodeURIComponent(intent.initiator.id)}`);
+                            navigate(userPathOf(intent.initiator.id)!);
                           }}
                           className="owner-link owner-link--ink"
                         >

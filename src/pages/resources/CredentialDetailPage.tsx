@@ -5,6 +5,7 @@ import { DataTable, type DataTableColumn } from "../../components/DataTable";
 import { Pagination } from "../../components/Pagination";
 import { CredentialStatusChip } from "../../components/CredentialStatusChip";
 import { CredentialStatusPicker } from "../../components/CredentialStatusPicker";
+import { useUserPath } from "../../lib/userLinks";
 import { SharedKeyTag } from "../../components/SharedKeyTag";
 import { intentTableColumns } from "../../components/intentTableColumns";
 import { useAuth } from "../../context/AuthContext";
@@ -34,9 +35,9 @@ const mono = (v: string, muted = false) => (
 );
 
 /** Where a party's own page is: agents and users by DID, apps by name (as the Apps table links them). */
-function partyPath(tab: PartyTab, p: CredentialParty): string | null {
+function partyPath(tab: PartyTab, p: CredentialParty, userPathOf: (did: string) => string | null): string | null {
   if (tab === "agents") return `/agents/${encodeURIComponent(p.did)}`;
-  if (tab === "users") return `/users/${encodeURIComponent(p.did)}`;
+  if (tab === "users") return userPathOf(p.did);
   if (tab === "tools") return `/tools/${encodeURIComponent(p.name || p.did)}`;
   return null;
 }
@@ -45,6 +46,7 @@ export function CredentialDetailPage() {
   const { credentialId = "" } = useParams<{ credentialId: string }>();
   const navigate = useNavigate();
   const resolve = useResolveName();
+  const userPathOf = useUserPath();
   const { user } = useAuth();
   const isAdmin = !!user?.is_admin;
   const [tab, setTab] = useState<Tab>("intents");
@@ -316,7 +318,7 @@ export function CredentialDetailPage() {
             rows={parties[tab].map((p) => ({ ...p, id: p.did }))}
             columns={partyCols(tab)}
             onRowClick={(p) => {
-              const path = partyPath(tab, p);
+              const path = partyPath(tab, p, userPathOf);
               if (path) navigate(path);
             }}
             emptyText={

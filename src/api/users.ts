@@ -3,8 +3,11 @@ import { apiRequest } from "./client";
 // ============ Org users ============
 
 export interface OrgUser {
+  /** The user's DID; "", "none" or "default-id" when they have no DID yet. Don't navigate by it. */
   userID: string;
-  userName: string; // email
+  /** How to open the user's profile (/user-info?email=). */
+  email?: string;
+  userName: string;
   createdAt: string;
   totalIntents: number;
   totalThreats: number;

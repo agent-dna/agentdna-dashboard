@@ -7,6 +7,7 @@ import { IntentDetailPanel } from "./IntentDetailPanel";
 import { loadIntentDetail, threatHopCounts } from "./intentDetail";
 import { STATUS_COLOR, STATUS_TINT, nodeId, refOf, worst, type PlaneColumn, type PlaneMode, type PlaneNode, type PlaneStatus } from "./planeModel";
 import { useObsQuery } from "./useObsQuery";
+import { useUserPath } from "../../lib/userLinks";
 import type { Chain, Filter } from "./InteractionPlane";
 
 /**
@@ -90,10 +91,11 @@ export const DetailBox = memo(function DetailBox({ mode, order, chain, filter, n
   const showPeer = !!chain.r && !!peerView && peerView.key === chainKey && peerView.peer;
   const shownAgent = showPeer ? chain.r : chain.a;
   const navigate = useNavigate();
+  const userPathOf = useUserPath();
   /** Full page for what the active tab shows. */
   const pagePath =
     activeTab === "user" && chain.u
-      ? `/users/${encodeURIComponent(refOf(chain.u))}`
+      ? userPathOf(refOf(chain.u))
       : activeTab === "agent" && shownAgent
         ? `/agents/${encodeURIComponent(refOf(shownAgent))}`
         : activeTab === "app" && chain.p
