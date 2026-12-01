@@ -24,6 +24,7 @@ import { useResolveName } from "../../context/DirectoryContext";
 import { useDrawer } from "../../context/DrawerContext";
 import { useAuth } from "../../context/AuthContext";
 import { RevokeAgentModal } from "../../components/forms/RevokeAgentModal";
+import { useUserPath } from "../../lib/userLinks";
 import { useAgent, useAgentInteractions, useToolAgentScores, useToolInfoByDidOrName, useUserInfo } from "../../data/hooks";
 import { AppIcon } from "../../components/AppIcon";
 import { timeAgo } from "../../lib/format";
@@ -62,7 +63,8 @@ export function UserInfoPanel({ did, name }: { did: string; name: string }) {
   const title = u?.displayName || name;
   /** `userName` is the user's email. */
   const email = u?.userName && u.userName !== title ? u.userName : undefined;
-  const openPath = `/users/${encodeURIComponent(did)}`;
+  // Null when the viewer may not open this user's page (non-admins can only open their own).
+  const openPath = useUserPath()(did);
 
   // Recent activity: the intents the user ran, newest first.
   const activity: ActivityRow[] = (data?.intents ?? []).slice(0, 3).map((it) => ({
@@ -83,9 +85,11 @@ export function UserInfoPanel({ did, name }: { did: string; name: string }) {
         email={email}
         // sub="User details and activity overview"
         action={
-          <button type="button" className="btn primary ip-pf-open" onClick={() => navigate(openPath)}>
-            Open user <ExternalLink size={14} />
-          </button>
+          openPath && (
+            <button type="button" className="btn primary ip-pf-open" onClick={() => navigate(openPath)}>
+              Open user <ExternalLink size={14} />
+            </button>
+          )
         }
       />
       {!u ? (
@@ -115,8 +119,8 @@ export function UserInfoPanel({ did, name }: { did: string; name: string }) {
             </div> */}
           </div>
 
-          <RecentActivity title="Recent activity" rows={activity} onViewAll={() => navigate(openPath)} />
-          <RecentInteractions interactions={data?.interactions ?? []} total={data?.interactionsTotal} onViewAll={() => navigate(openPath)} />
+          <RecentActivity title="Recent activity" rows={activity} onViewAll={() => openPath && navigate(openPath)} />
+          <RecentInteractions interactions={data?.interactions ?? []} total={data?.interactionsTotal} onViewAll={() => openPath && navigate(openPath)} />
         </>
       )}
     </div>

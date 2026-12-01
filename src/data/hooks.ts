@@ -140,6 +140,7 @@ export const useLogs = (kind: "agent" | "intent", id: string) =>
   useAsync<LogEntry[]>(() => api.fetchLogs(kind, id), [], [kind, id]);
 
 /** A user's page (/user-info), or an admin's (/admins/:id) — the same response either way. */
+/** A user's /user-info by email or DID (an admin's /admins/:id with kind "admin"). */
 export const useUserInfo = (
   userID: string,
   interactionsPage = 1,

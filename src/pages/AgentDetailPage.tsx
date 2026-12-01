@@ -15,6 +15,7 @@ import { PresentedCredentialsTable } from "../components/PresentedCredentialsTab
 import { UserApplicationsTable } from "../components/UserApplicationsTable";
 import { Pagination } from "../components/Pagination";
 // import type { AgentToolLink } from "../data/api";
+import { useUserPath } from "../lib/userLinks";
 import { useAuth } from "../context/AuthContext";
 import { useDrawer } from "../context/DrawerContext";
 import { useResolveName } from "../context/DirectoryContext";
@@ -41,6 +42,7 @@ export function AgentDetailPage() {
   const { openDrawer } = useDrawer();
   const { user } = useAuth();
   const resolve = useResolveName();
+  const userPathOf = useUserPath();
   const isAdmin = !!user?.is_admin;
   const [tab, setTab] = useState<Tab>("interactions");
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -310,15 +312,15 @@ export function AgentDetailPage() {
               <InfoStat
                 label="Owner"
                 value={
-                  agent.owner ? (
+                  agent.owner && userPathOf(agent.owner) ? (
                     <a
-                      href={`/users/${encodeURIComponent(agent.owner)}`}
+                      href={userPathOf(agent.owner)!}
                       title={`Open ${agent.ownerName || "owner"}'s page`}
                       onClick={(e) => {
                         // Let modified clicks (new tab, etc.) behave natively.
                         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                         e.preventDefault();
-                        navigate(`/users/${encodeURIComponent(agent.owner)}`);
+                        navigate(userPathOf(agent.owner)!);
                       }}
                       className="owner-link"
                     >

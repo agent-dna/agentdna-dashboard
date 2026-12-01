@@ -4,6 +4,7 @@ import { DataTable, type DataTableColumn } from "../../components/DataTable";
 import { Pagination } from "../../components/Pagination";
 import { listUsers, type OrgUser, type PagedUsers } from "../../api/users";
 import { ApiError } from "../../api/client";
+import { isRealDid, userPath } from "../../lib/userLinks";
 
 /** Rows per page when the server hands back the whole list and we page it here. */
 const PAGE_SIZE = 10;
@@ -106,9 +107,13 @@ export function UsersTab() {
       )}
 
       <DataTable
-        rows={rows.map((r) => ({ ...r, id: r.userID }))}
+        rows={rows.map((r, i) => ({ ...r, id: r.email || (isRealDid(r.userID) ? r.userID : `row-${i}`) }))}
         columns={cols}
-        onRowClick={(r) => navigate(`/users/${encodeURIComponent(r.userID)}`)}
+        // Profiles open by email; the DID is only a fallback for a backend that doesn't send it yet.
+        onRowClick={(r) => {
+          const ref = r.email || (isRealDid(r.userID) ? r.userID : "");
+          if (ref) navigate(userPath(ref));
+        }}
         emptyText={loading ? "Loading…" : "No users in this org yet"}
       />
     </>

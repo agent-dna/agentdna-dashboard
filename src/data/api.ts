@@ -1633,7 +1633,7 @@ export async function fetchPresentedCredentials(owner: CredentialOwner, page = 1
   const query = { credentialsPage: page, credentialsPageSize: pageSize };
   const r = await apiRequest<{ credentials?: ApiPaged<ApiPresentedCredential> | null }>(
     owner.kind === "agent" ? "/agent-info" : owner.kind === "admin" ? `/admins/${encodeURIComponent(owner.id)}` : "/user-info",
-    { query: owner.kind === "agent" ? { agentDID: owner.id, ...query } : owner.kind === "user" ? { userID: owner.id, ...query } : query },
+    { query: owner.kind === "agent" ? { agentDID: owner.id, ...query } : owner.kind === "user" ? { ...userInfoQuery(owner.id), ...query } : query },
   );
   const p = paged(r.credentials ?? undefined, pageSize);
   return {
@@ -2050,8 +2050,10 @@ export interface UserApplication {
 interface ApiUserInfo {
   applicationsInteracted?: UserApplication[];
   user: {
-    /** The user's primary DID (any of their DIDs is accepted as `userID`). */
+    /** The user's newest DID, or "" when they have no DID yet. */
     userID: string;
+    /** The user's email: how /user-info addresses them. */
+    email?: string;
     /** Every DID the user holds, oldest first. */
     dids?: string[];
     userName: string;
@@ -2084,10 +2086,11 @@ interface ApiUserInfo {
 }
 
 export interface UserDetail {
-  /** Primary DID. */
+  /** Newest DID; "" when the user has no DID yet. */
   userID: string;
-  /** Every DID the user holds, oldest first (at least the primary). */
+  /** Every DID the user holds, oldest first; [] when they have none. */
   dids: string[];
+  email?: string;
   userName: string;
   displayName?: string;
   createdMinsAgo: number;    // minutes since createdAt
@@ -2131,21 +2134,27 @@ export interface UserDetailResult {
   agentsTotalPages: number;
 }
 
+/**
+ * How /user-info addresses a user: `?email=` for an email (case-sensitive, passed exactly as
+ * /users-list or /session returned it), else `?userID=` for a DID (e.g. an interaction's from/to).
+ */
+export const userInfoQuery = (ref: string) => (ref.includes("@") ? { email: ref } : { userID: ref });
+
+/**
+ * GET /user-info for a user, by email or DID. Throws the ApiError on failure, so callers can tell
+ * 403 (a non-admin asking for someone else), 404 (no such user) and 504 (timed out) apart.
+ */
 export async function fetchUserInfo(
-  userID: string,
+  ref: string,
   interactionsPage = 1,
   intentsPage = 1,
   threatsPage = 1,
   agentsPage = 1,
-): Promise<UserDetailResult | null> {
-  try {
-    const r = await apiRequest<ApiUserInfo>("/user-info", {
-      query: { userID, interactionsPage, intentsPage, threatsPage, agentsPage },
-    });
-    return mapUserInfo(r);
-  } catch {
-    return null;
-  }
+): Promise<UserDetailResult> {
+  const r = await apiRequest<ApiUserInfo>("/user-info", {
+    query: { ...userInfoQuery(ref), interactionsPage, intentsPage, threatsPage, agentsPage },
+  });
+  return mapUserInfo(r);
 }
 
 /**
@@ -2175,8 +2184,10 @@ function mapUserInfo(r: ApiUserInfo): UserDetailResult {
     return {
       applicationsInteracted: r.applicationsInteracted ?? [],
       user: {
-        userID: u.userID,
-        dids: u.dids?.length ? u.dids : [u.userID],
+        // "" for a user with no DID yet: then `dids` is [] and every list is empty.
+        userID: u.userID || "",
+        dids: u.dids?.length ? u.dids : u.userID ? [u.userID] : [],
+        email: u.email || undefined,
         userName: u.userName,
         displayName: u.displayName,
         createdMinsAgo: isoToMinutesAgo(u.createdAt),

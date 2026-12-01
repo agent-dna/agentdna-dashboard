@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useResolveName } from "../context/DirectoryContext";
 import { entityPath } from "../lib/entityLinks";
+import { useUserPath } from "../lib/userLinks";
 
 interface EntityLinkProps {
   /** DID to resolve and link to. */
@@ -32,10 +33,12 @@ interface EntityLinkProps {
 export function EntityLink({ did, fallbackName, children, style, color }: EntityLinkProps) {
   const resolve = useResolveName();
   const navigate = useNavigate();
+  const userPathOf = useUserPath();
 
   const hit = resolve(did);
   const label = children ?? (hit.kind && hit.name ? hit.name : fallbackName?.trim() || hit.name || did || "—");
-  const to = entityPath(hit.kind, did);
+  // Users link by the signed-in user's rights: admins to anyone, others only to themselves.
+  const to = hit.kind === "user" ? userPathOf(did) : entityPath(hit.kind, did);
 
   if (!to) {
     return <span style={{ ...style, color }}>{label}</span>;

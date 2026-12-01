@@ -1046,7 +1046,6 @@ export function HomePage() {
                     key={t.threatCode}
                     onClick={() => {
                       setBottomTab("threats");
-                      setThreatStatusFilter("Flagged");
                     }}
                     style={{
                       display: "grid",
