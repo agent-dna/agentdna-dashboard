@@ -1,5 +1,5 @@
-import { Fragment, useId, useMemo, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { Fragment, useId, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CopyId } from "../pages/observability/IntentDetailPanel";
 import { authMethodLabel } from "../lib/credFormat";
@@ -126,13 +126,8 @@ function Details({ app, id }: { app: UserApplication; id: string }) {
 
 export function UserApplicationsTable({ applications }: { applications: UserApplication[] }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [query, setQuery] = useState("");
   const panelId = useId();
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? applications.filter((a) => a.applicationName.toLowerCase().includes(q)) : applications;
-  }, [applications, query]);
+  const visible = applications;
 
   const allOpen = visible.length > 0 && visible.every((a) => expanded.has(a.applicationName));
   const toggle = (name: string) => setExpanded((cur) => {
@@ -143,11 +138,7 @@ export function UserApplicationsTable({ applications }: { applications: UserAppl
 
   return <div className="applications-table">
     <div className="apps-toolbar">
-      <label className="apps-filter">
-        <Search size={16} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter applications" aria-label="Filter applications" />
-      </label>
-      <span className="apps-total">{visible.length} of {applications.length} applications</span>
+      <span className="apps-total">{applications.length} application{applications.length === 1 ? "" : "s"}</span>
       <button type="button" className="btn" style={{ marginLeft: "auto" }} disabled={!visible.length}
         onClick={() => setExpanded(allOpen ? new Set() : new Set(visible.map((a) => a.applicationName)))}>
         {allOpen ? "Collapse all" : "Expand all"}
@@ -165,7 +156,7 @@ export function UserApplicationsTable({ applications }: { applications: UserAppl
         </tr></thead>
         <tbody>
           {!visible.length && <tr><td colSpan={5} style={{ padding: 40, textAlign: "center", color: "var(--fg-muted)" }}>
-            {applications.length ? "No applications match this filter." : "No applications interacted with yet."}
+            No applications interacted with yet.
           </td></tr>}
           {visible.map((app, index) => {
             const open = expanded.has(app.applicationName);

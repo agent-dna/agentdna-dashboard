@@ -59,12 +59,6 @@ export function createAgentRequest(body: CreateAgentRequestBody): Promise<{ requ
   } else if (body.policyText && body.policyText.trim()) {
     fd.append("policy", body.policyText.trim());
   }
-  // Log exactly what's going on the wire so you can compare with backend expectations.
-  const debug: Record<string, string> = {};
-  fd.forEach((v, k) => {
-    debug[k] = v instanceof File ? `<File ${v.name} (${v.size} bytes, ${v.type})>` : String(v);
-  });
-  console.log("[POST /agents-creation-requests-create] multipart fields:", debug);
   return apiUpload<{ requestID: string }>("/agents-creation-requests-create", fd);
 }
 
