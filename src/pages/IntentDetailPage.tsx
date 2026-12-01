@@ -11,17 +11,23 @@ import { useResolveName, shortDid } from "../context/DirectoryContext";
 import { InfoStat } from "../components/InfoStat";
 import { StatusPicker } from "../components/StatusPicker";
 import { IntentEvidenceTrail } from "../components/IntentEvidenceTrail";
-import { useIntent, useIntentInteractionsPaged, useIntentParticipants, useIntentThreats } from "../data/hooks";
+// import { IntentCredentials } from "../components/IntentCredentials"; // Credentials tab hidden for now
+import { IntentResources } from "../components/IntentResources";
+import { TrustStatusChip } from "../components/TrustStatusChip";
+import { useAuth } from "../context/AuthContext";
+import { useIntent, useIntentInteractions, useIntentInteractionsPaged, useIntentParticipants, useIntentThreats } from "../data/hooks";
 import { useDrawer } from "../context/DrawerContext";
 import { useIntentReview } from "../context/IntentReviewContext";
 import { timeAgo, titleOrUnknown } from "../lib/format";
 import { exportIntentPdf } from "../lib/exportIntentPdf";
-import { updateIntentStatus, type IntentThreat } from "../data/api";
+import { intentTrustStatus, invalidateIntentInfo, updateIntentStatus, type IntentThreat, type TrustStatus, type WarningCount } from "../data/api";
 import { IntentIdChip } from "../context/IntentNumbersContext";
 import { branchName, compareInteractionIds, parseInteractionId } from "../lib/interactionBranch";
+import { credentialPath, resourceLabel, resourcePath } from "../lib/resource";
+import { CREDENTIAL_WARNING_CODES, NEW_HOST_WARNING_CODE, credentialsForWarning, intentCredentials, untrustedResources } from "../lib/intentResources";
 import type { IntentParticipant, Tool, IntentReviewStatus } from "../types";
 
-type Tab = "evidence" | "participants";
+type Tab = "evidence" | /* "credentials" | */ "resources" | "participants";
 
 export function IntentDetailPage() {
   const { intentId = "" } = useParams<{ intentId: string }>();
@@ -39,15 +45,26 @@ export function IntentDetailPage() {
     return { text: initiator.name || "—", isDid: false };
   }
   const { refetch: refetchIntentReview } = useIntentReview();
+  const { user } = useAuth();
+  const isAdmin = !!user?.is_admin;
   const [tab, setTab] = useState<Tab>("evidence");
+  /**
+   * Trust statuses an admin changed on this page, by resource. The update call returns the saved
+   * value, so rows and the header summary read from here rather than refetching the intent.
+   */
+  const [trustEdits, setTrustEdits] = useState<Record<string, TrustStatus>>({});
   /** The incident list starts collapsed to its one-line summary. */
   const [incidentsOpen, setIncidentsOpen] = useState(false);
+  /** Same for the warnings list. */
+  const [warningsOpen, setWarningsOpen] = useState(false);
   const intentState = useIntent(intentId);
   const { data: intent, loading } = intentState;
   // The first page of the intent's interactions: the incident count's fallback and Export use them.
   const { data: interactionsPaged } = useIntentInteractionsPaged(intentId, 1);
   const interactions = interactionsPaged.interactions;
   const { data: participants } = useIntentParticipants(intentId);
+  // Every hop, with its auth checks and warnings (the same /intent-info the page already has).
+  const { data: allInteractions, loading: allInteractionsLoading } = useIntentInteractions(intentId);
   const { data: threats, loading: threatsLoading, error: threatsError } = useIntentThreats(intentId);
   if (loading) {
     return (
@@ -74,6 +91,21 @@ export function IntentDetailPage() {
   }
 
   const participantRows = participants.map((p) => ({ ...p, id: `${p.type}:${p.entity.id}` }));
+  const destinations = (intent.resources ?? []).map((r) => ({ ...r, trustStatus: trustEdits[r.resourceID] ?? r.trustStatus }));
+  const trustSummary = intentTrustStatus(destinations);
+  const flaggedCount = destinations.filter((r) => r.trustStatus === "Flagged").length;
+  const changeTrust = (resourceID: string, status: TrustStatus) => {
+    setTrustEdits((m) => ({ ...m, [resourceID]: status }));
+    // The server recomputes warnings on a trust change, so the intent is read again (the row
+    // already shows the new status from the edit above; the refetch keeps the warnings honest).
+    invalidateIntentInfo(intent.id);
+    intentState.refetch();
+  };
+  // Warnings (51xx): each code once, with how many hops carry it. Separate from incidents.
+  const warnings: WarningCount[] = intent.warnings ?? [];
+  const warningTotal = warnings.reduce((n, w) => n + w.count, 0);
+  // The credentials the hops presented, for the Resources tab and the credential warnings.
+  const credentials = intentCredentials(allInteractions);
 
   const changeStatus = async (next: IntentReviewStatus) => {
     await updateIntentStatus(intent.id, next);
@@ -171,11 +203,12 @@ export function IntentDetailPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(5, 1fr)",
-                gap: 24,
+                gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                gap: "20px 24px",
               }}
             >
-              <div>
+              {/* Owner takes the first column of both rows; the other six stats fill the rest. */}
+              <div style={{ gridRow: "1 / span 2", minWidth: 0 }}>
                 <div
                   style={{
                     fontSize: 10.5,
@@ -241,6 +274,7 @@ export function IntentDetailPage() {
                     color: "var(--accent)",
                     textDecoration: "none",
                     fontWeight: 600,
+                    whiteSpace: "nowrap",
                   }}
                   onMouseEnter={(e) => ((e.currentTarget as HTMLAnchorElement).style.textDecoration = "underline")}
                   onMouseLeave={(e) => ((e.currentTarget as HTMLAnchorElement).style.textDecoration = "none")}
@@ -263,11 +297,53 @@ export function IntentDetailPage() {
                 value={<StatusPicker status={intent.reviewStatus} hasIncident={threatCount > 0} onChange={changeStatus} />}
               />
               <InfoStat
+                label="Resource status"
+                value={
+                  trustSummary ? (
+                    <button
+                      type="button"
+                      className="it-trust-btn"
+                      onClick={() => setTab("resources")}
+                      title={
+                        trustSummary === "Flagged"
+                          ? `${flaggedCount} flagged destination${flaggedCount === 1 ? "" : "s"} — see Destinations`
+                          : trustSummary === "Trusted"
+                          ? "Every destination is trusted — see Destinations"
+                          : "Some destinations are not reviewed yet — see Destinations"
+                      }
+                    >
+                      <TrustStatusChip value={trustSummary} />
+                    </button>
+                  ) : (
+                    <span className="it-trust-none" title="This intent reached no recorded destination">No destinations</span>
+                  )
+                }
+              />
+              <InfoStat
                 label="Incident detected"
                 value={
                   <span style={{ color: threatCount > 0 ? "var(--threat)" : "var(--fg)", fontWeight: 600 }}>
                     {threatCount}
                   </span>
+                }
+                mono
+              />
+              <InfoStat
+                label="Warnings"
+                value={
+                  warningTotal > 0 ? (
+                    <button
+                      type="button"
+                      className="it-stat-btn"
+                      style={{ color: "var(--warn)", fontWeight: 600 }}
+                      title={`${warnings.length} kind${warnings.length === 1 ? "" : "s"} of warning across ${warningTotal} hop${warningTotal === 1 ? "" : "s"}`}
+                      onClick={() => setWarningsOpen((o) => !o)}
+                    >
+                      {warningTotal}
+                    </button>
+                  ) : (
+                    <span style={{ fontWeight: 600 }}>0</span>
+                  )
                 }
                 mono
               />
@@ -322,6 +398,76 @@ export function IntentDetailPage() {
             )}
           </div>
         )}
+
+        {warnings.length > 0 && (
+          <div className={`it-warnings${warningsOpen ? " open" : ""}`}>
+            <button
+              type="button"
+              className="it-warnings-head"
+              aria-expanded={warningsOpen}
+              aria-controls="intent-warnings"
+              onClick={() => setWarningsOpen((o) => !o)}
+            >
+              <Icon name="alerts" size={15} />
+              <span className="it-threats-count">
+                {warningTotal} warning{warningTotal === 1 ? "" : "s"}
+              </span>
+              <span className="it-threats-toggle">
+                {warningsOpen ? "Hide details" : "Show details"}
+                <Icon name="chevronDown" size={13} />
+              </span>
+            </button>
+            {warningsOpen && (
+              <ul id="intent-warnings" className="it-warnings-list">
+                {warnings.map((w) => (
+                  <li key={w.code} className="it-warning">
+                    <div className="it-warning-top">
+                      <span className="it-warning-title">{w.title}</span>
+                      <span className="it-threat-code">code {w.code}</span>
+                    </div>
+                    {/* 5101: the destinations in this intent that are not trusted. */}
+                    {w.code === NEW_HOST_WARNING_CODE && (
+                      <ul className="it-warning-refs">
+                        {untrustedResources(destinations).map((r) => {
+                          const { title } = resourceLabel(r.url, r.name);
+                          return (
+                            <li key={r.resourceID}>
+                              <button type="button" className="it-warning-ref" onClick={() => navigate(resourcePath(r.resourceID))} title={r.url}>
+                                <Icon name="globe" size={12} />
+                                <span className="t">{title}</span>
+                                <span className="s">{r.url}</span>
+                              </button>
+                              <TrustStatusChip value={r.trustStatus} />
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    {/* 5105 / 5107 / 5108: the credentials on the hops that raised it. */}
+                    {CREDENTIAL_WARNING_CODES.has(w.code) && (
+                      <ul className="it-warning-refs">
+                        {(allInteractionsLoading && credentials.length === 0
+                          ? []
+                          : credentialsForWarning(credentials, w.code)
+                        ).map((c) => (
+                          <li key={c.credentialID}>
+                            <button type="button" className="it-warning-ref" onClick={() => navigate(credentialPath(c.credentialID))} title={c.credentialID}>
+                              <Icon name="key" size={12} />
+                              <span className="t">{c.credentialID.length > 22 ? `${c.credentialID.slice(0, 10)}…${c.credentialID.slice(-6)}` : c.credentialID}</span>
+                              <span className="s">
+                                {c.destinations.length} destination{c.destinations.length === 1 ? "" : "s"}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Activity metrics */}
@@ -340,11 +486,25 @@ export function IntentDetailPage() {
           onChange={(k) => setTab(k as Tab)}
           tabs={[
             { key: "evidence", label: "Evidence trail" },
+            // { key: "credentials", label: "Credentials" }, // hidden for now
+            { key: "resources", label: "Resources", count: destinations.length + credentials.length },
             { key: "participants", label: "Agents & Apps", count: participantRows.length },
           ]}
         />
 
         {tab === "evidence" && <IntentEvidenceTrail intentId={intent.id} />}
+
+        {/* {tab === "credentials" && <IntentCredentials intentId={intent.id} />} */}
+
+        {tab === "resources" && (
+          <IntentResources
+            resources={destinations}
+            credentials={credentials}
+            credentialsLoading={allInteractionsLoading}
+            isAdmin={isAdmin}
+            onTrustChange={changeTrust}
+          />
+        )}
 
         {tab === "participants" && (
           <DataTable

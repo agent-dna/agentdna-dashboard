@@ -2697,6 +2697,8 @@ table.dt tbody tr td:first-child { color: var(--fg); font-weight: 600; }
 .evt-tok.forwarded { color: var(--fg-dim); background: var(--bg-2); }
 .evt-tok.switched { color: #B45309; background: rgba(217,119,6,.10); }
 .evt-tok.noauth { color: var(--fg-muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* No Auth that still reached a destination: warning 5104. */
+.evt-tok.noauth.warn { color: #B45309; background: rgba(217,119,6,.06); box-shadow: inset 0 0 0 1px rgba(217,119,6,.35); }
 .evt-status.ok { color: var(--safe); font-weight: 600; }
 .evt-status.warn { color: var(--warn); font-weight: 600; }
 .evt-status.bad { color: var(--threat); font-weight: 600; }
@@ -3370,7 +3372,8 @@ table.rt .num { text-align: right; }
 .csp-chev { transition: transform 120ms; }
 .csp-chev.up { transform: rotate(180deg); }
 .csp-menu {
-  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 280px; padding: 6px;
+  /* Portalled to <body> and placed by useAnchoredMenu (position: fixed, top/left/width inline). */
+  z-index: 1000; padding: 6px;
   background: #fff; border: 1px solid var(--line-strong); border-radius: 10px;
   box-shadow: 0 10px 28px rgba(15,32,70,.14), 0 1px 2px rgba(15,32,70,.06);
   display: flex; flex-direction: column; gap: 2px;
@@ -3433,3 +3436,100 @@ table.rt .num { text-align: right; }
 .otp-sm .otp-cell.active:empty::after { height: 16px; }
 @keyframes otp-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .otp-cell.active:empty::after { animation: none; } }
+
+/* ───────── Intent page: Credentials tab (IntentCredentials) ───────── */
+.ct { padding: 16px; }
+.ct-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.ct-row + .ct-row { border-top: 1px solid var(--line); }
+.ct-row.open { background: var(--bg-2); }
+.ct-head { display: flex; align-items: flex-start; gap: 16px; padding: 12px 16px; }
+.ct-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.ct-path { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.ct-back { color: var(--fg-faint); flex-shrink: 0; }
+.ct-dest {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px;
+  border: 1px dashed var(--line-strong); border-radius: 8px;
+  font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--fg);
+}
+.ct-dest-logo { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: rgba(217,119,6,.10); }
+.ct-dest-logo .dest-logo { margin: 0; }
+.ct-dest-logo .dest-logo-icon { background: transparent; color: #A16207; }
+.ct-party { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--fg); }
+.ct-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.ct-chip.ok { color: var(--safe); background: rgba(5,150,105,.08); }
+.ct-chip.warn { color: #B45309; background: rgba(217,119,6,.10); }
+.ct-chip.bad { color: var(--threat); background: rgba(220,38,38,.08); }
+.ct-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.ct-toggle {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 4px 8px;
+  border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent);
+}
+.ct-toggle:hover { background: rgba(37,99,235,.06); }
+.ct-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ct-toggle svg { transition: transform .15s ease; }
+.ct-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ct-evidence { padding: 0 16px 14px; }
+@media (prefers-reduced-motion: reduce) { .ct-toggle svg { transition: none; } }
+
+/* ───────── Resource trust status (TrustStatusPicker, intent Destinations tab) ───────── */
+.csp-menu .csp-opt:first-child { margin-top: 0; }
+/* Intent page hero: the trust summary chip opens the Destinations tab. */
+.it-trust-btn { background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; }
+.it-trust-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 999px; }
+.it-trust-none { color: var(--fg-faint); font-size: 13px; }
+.dest-row-logo {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px;
+  background: rgba(217,119,6,.10); flex-shrink: 0;
+}
+.dest-row-logo .dest-logo { margin: 0; }
+.dest-row-logo .dest-logo-icon { background: transparent; color: #A16207; }
+.dest-row-link {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--accent);
+  background: none; border: 0; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-family: inherit; white-space: nowrap;
+}
+.dest-row-link:hover { background: rgba(37,99,235,.06); text-decoration: underline; }
+.dest-row-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ───────── Intent page: warnings (51xx), the amber twin of the incidents block ─────────
+   One bordered box: the summary bar is its header, and opening it lists the warnings as rows
+   inside the same box. */
+.it-warnings { margin-top: 12px; border: 1px solid rgba(217,119,6,.28); border-radius: 8px; background: #fff; overflow: hidden; }
+.it-warnings:hover { border-color: rgba(217,119,6,.5); }
+.it-warnings-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; cursor: pointer; text-align: left;
+  border: 0; background: transparent; font: 600 13px var(--font-body); color: var(--warn);
+}
+.it-warnings-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.it-warnings.open .it-threats-toggle svg { transform: rotate(180deg); }
+.it-warnings-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgba(217,119,6,.2); }
+.it-warning { padding: 9px 14px 9px 37px; }
+.it-warning + .it-warning { border-top: 1px solid var(--line); }
+.it-warning-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.it-warning-title { font-size: 13px; font-weight: 600; color: #B45309; }
+/* What the warning is about: the untrusted destinations (5101) or the credentials (5105…) behind it, each a link. */
+.it-warning-refs { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.it-warning-refs li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.it-warning-ref {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 8px 3px 6px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg-2); cursor: pointer; font: inherit; color: var(--fg); text-align: left;
+}
+.it-warning-ref:hover { border-color: var(--accent); background: rgba(37,99,235,.05); }
+.it-warning-ref:hover .t { text-decoration: underline; }
+.it-warning-ref:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.it-warning-ref svg { color: var(--fg-muted); flex-shrink: 0; }
+.it-warning-ref .t { font-size: 12.5px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.it-warning-ref .s { font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+/* Intent page Resources tab: two boxes, destinations and credentials. */
+.ir { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.ir-box { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; min-width: 0; }
+.ir-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+.ir-head h3 { margin: 0; font-family: var(--font-display); font-size: 13.5px; font-weight: 600; color: var(--fg); }
+@media (max-width: 1100px) { .ir { grid-template-columns: 1fr; } }
+/* Below the incidents block it sits close; on its own it keeps the incidents block's distance from the stats. */
+.it-warnings { margin-top: 18px; }
+.it-threats + .it-warnings { margin-top: 10px; }
+/* A header stat that is also a button (opens its details below). */
+.it-stat-btn { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.it-stat-btn:hover { text-decoration: underline; }
+.it-stat-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }

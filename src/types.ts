@@ -1,5 +1,5 @@
 import type { AuthEvidence } from "./api/observability";
-import type { UserApplication } from "./data/api";
+import type { IntentResource, InteractionWarning, UserApplication, WarningCount } from "./data/api";
 
 export type Status = "safe" | "warn" | "threat";
 
@@ -60,6 +60,10 @@ export interface Intent {
   reviewStatus: IntentReviewStatus;
   /** DID of the participant that executed the intent (/intent-info's `executor`); may differ from the initiator. */
   executor?: string;
+  /** The destinations the intent reached with their trust status (/intent-info only; absent from list rows). */
+  resources?: IntentResource[];
+  /** Each warning code across the intent's interactions with its count (/intent-info only). */
+  warnings?: WarningCount[];
 }
 
 export type IntentReviewStatus = "Unreviewed" | "Acknowledged" | "Flagged";
@@ -81,6 +85,8 @@ export interface Interaction {
   threatID?: string;
   /** Resolved threat message, when the caller already has it (e.g. from /threats-list) — skips the GET /threat-by-id lookup in the drawer. */
   message?: string;
+  /** Warnings (51xx) on this hop, when the endpoint sends them. */
+  warnings?: InteractionWarning[];
   /** What the sender sent in this hop (the endpoint's `message`), shown as the drawer's Message. */
   payload?: string;
   /**
@@ -92,7 +98,7 @@ export interface Interaction {
    * Onward calls the sending app made while handling this hop (/intent-info's
    * `authEvidence.backendCalls`); the drawer shows their destinations when the sender is an app.
    */
-  backendCalls?: { destination: string; authMethod?: string; credentialID?: string; authStatus?: string }[];
+  backendCalls?: { destination: string; source?: string; authMethod?: string; credentialID?: string; authStatus?: string }[];
   /** The hop's auth checks (/intent-info's `authEvidence`); absent when it has none. */
   authEvidence?: AuthEvidence[];
   /** ISO time of the hop, when the endpoint gives one. */

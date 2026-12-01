@@ -4,6 +4,7 @@
 import { apiRequest } from "../api/client";
 import type { AuthEvidence } from "../api/observability";
 import { compareInteractionIds } from "../lib/interactionBranch";
+import { parseSeverity, type ThreatSeverity } from "../lib/threatSeverity";
 import { getDirectorySnapshot, waitForDirectoryReady } from "./directoryCache";
 import type {
   Agent,
@@ -69,6 +70,25 @@ function classifyParticipant(id: string): "agent" | "tool" {
   return isAgentId(id) ? "agent" : "tool";
 }
 
+/**
+ * A warning (51xx code) the middleware computed for an interaction. Separate from threats: it
+ * never changes threat flags or counts. `title` and `severity` come from the server's code list.
+ */
+export interface InteractionWarning {
+  code: number;
+  title: string;
+  severity: string;
+}
+
+/** A warning on an intent or agent, with how many interactions carry the code. */
+export interface WarningCount extends InteractionWarning {
+  count: number;
+}
+
+/** The server promises an array, never null; this guards older builds and bad rows. */
+export const warningList = <T extends InteractionWarning>(v: T[] | null | undefined): T[] =>
+  Array.isArray(v) ? v.filter((w) => w && typeof w.code === "number") : [];
+
 export interface ApiInteraction {
   interactionID: string;
   from: string;
@@ -92,6 +112,8 @@ export interface ApiInteraction {
   authEvidence?: AuthEvidence[] | null;
   /** /intent-info only: "trigger", "delegate", "response", … */
   type?: string;
+  /** Warnings on this hop; `[]` when none. */
+  warnings?: InteractionWarning[] | null;
 }
 
 function mapInteraction(i: ApiInteraction): Interaction {
@@ -113,6 +135,7 @@ function mapInteraction(i: ApiInteraction): Interaction {
     ...(Array.isArray(i.authEvidence) && i.authEvidence.length > 0 ? { authEvidence: i.authEvidence } : {}),
     ...(i.time ? { time: i.time } : {}),
     ...(i.type ? { kind: i.type } : {}),
+    ...(Array.isArray(i.warnings) && i.warnings.length > 0 ? { warnings: warningList(i.warnings) } : {}),
   };
 }
 
@@ -207,13 +230,21 @@ export async function fetchAlerts(page = 1): Promise<Interaction[]> {
 
 // ============ Threat events ============
 
+/**
+ * A threat code from the backend's error_code.json, or "unknown" for the bucket of codes it
+ * doesn't track (shown as "Unknown Error"). /threat-detail sends this; /threats-list,
+ * /threat-events and /threat-by-id send the raw number; /top-threats sends a string (see TopThreat).
+ */
+export type ThreatCode = number | "unknown";
+
+
 export interface ThreatEvent {
   id: string;
   intentID: string;
   interactionID: string;
   /** Minutes ago, same convention as everywhere else in this file. */
   time: number;
-  threatCode: number;
+  threatCode: ThreatCode;
   message: string;
 }
 
@@ -222,7 +253,7 @@ interface ApiThreatEvent {
   intent_id: string;
   interaction_id: string;
   time: string;
-  threat_code: number;
+  threat_code: ThreatCode;
   message: string;
 }
 
@@ -270,14 +301,18 @@ export async function fetchThreatEvents(page = 1, limit = 10): Promise<PagedThre
 
 /** One entry in the top-5-most-frequent-threats list. */
 export interface TopThreat {
-  threatCode: number;
+  /** As /top-threats sends it: a string, e.g. "2001", "0000" for code 0, or "unknown". */
+  threatCode: string;
   title: string;
+  /** From the API (the backend's error_code.json); null when it sent none or an unrecognised value. */
+  severity: ThreatSeverity | null;
   count: number;
 }
 
 interface ApiTopThreat {
-  threat_code: number;
+  threat_code: string;
   title: string;
+  severity?: string;
   count: number;
 }
 
@@ -286,32 +321,35 @@ export async function fetchTopThreats(): Promise<TopThreat[]> {
   // UI can tell "the request failed" apart from "there are genuinely no
   // threats", instead of both looking like a silent empty list.
   const res = await apiRequest<ApiTopThreat[]>("/top-threats");
-  return (res || []).map((t) => ({ threatCode: t.threat_code, title: t.title, count: t.count }));
+  return (res || []).map((t) => ({ threatCode: t.threat_code, title: t.title, severity: parseSeverity(t.severity), count: t.count }));
 }
 
 export interface ThreatDetail {
-  threatCode: number;
+  threatCode: ThreatCode;
   title: string;
+  severity: ThreatSeverity | null;
   description: string;
   count: number;
   events: ThreatEvent[];
 }
 
 interface ApiThreatDetail {
-  threat_code: number;
+  threat_code: ThreatCode;
   title: string;
+  severity?: string;
   description: string;
   count: number;
   threats: ApiThreatEvent[];
 }
 
 /** Not currently wired into any page — available for a future "view threat" drawer/page. */
-export async function fetchThreatDetail(threatCode: number): Promise<ThreatDetail | null> {
+export async function fetchThreatDetail(threatCode: ThreatCode): Promise<ThreatDetail | null> {
   try {
     const res = await apiRequest<ApiThreatDetail>("/threat-detail", { query: { threat_code: threatCode } });
     return {
       threatCode: res.threat_code,
       title: res.title,
+      severity: parseSeverity(res.severity),
       description: res.description,
       count: res.count,
       events: (res.threats || []).map(mapThreatEvent),
@@ -327,8 +365,10 @@ export interface ThreatByID {
   intentID: string;
   interactionID: string;
   time: number;
-  threatCode: number;
+  threatCode: ThreatCode;
+  /** "Unknown Error" for codes the backend doesn't track. */
   title: string;
+  severity: ThreatSeverity | null;
   description: string;
   message: string;
 }
@@ -338,8 +378,9 @@ interface ApiThreatByID {
   intent_id: string;
   interaction_id: string;
   time: string;
-  threat_code: number;
+  threat_code: ThreatCode;
   title: string;
+  severity?: string;
   description: string;
   message: string;
 }
@@ -361,6 +402,7 @@ export async function fetchThreatByID(threatId: string): Promise<ThreatByID | nu
     time: isoToMinutesAgo(res.time),
     threatCode: res.threat_code,
     title: res.title,
+    severity: parseSeverity(res.severity),
     description: res.description,
     message: res.message,
   };
@@ -427,7 +469,7 @@ export interface ThreatListItem {
   threatID: string;
   threatTitle: string;
   /** Now returned by /threats-list — undefined only if the backend omits it for a given row. */
-  threatCode: number | undefined;
+  threatCode: ThreatCode | undefined;
   message: string;
   /** Minutes ago. */
   time: number;
@@ -445,7 +487,7 @@ interface ApiThreatListItem {
   threat: boolean;
   threatID: string;
   threatTitle?: string;
-  threatCode?: number;
+  threatCode?: ThreatCode;
   intentID: string;
   reviewStatus?: string;
   time: string;
@@ -877,6 +919,10 @@ export interface ApiIntentInfo {
   executor?: string;
   /** Every interaction of the intent, oldest first — never paged. */
   interactions?: ApiInteraction[];
+  /** Every destination a server called while serving the intent, most used first; empty when none. */
+  resources?: { resourceID: string; name?: string; url?: string; trustStatus?: string }[] | null;
+  /** Each warning code across the intent's interactions, with its count; `[]` when none. */
+  warnings?: WarningCount[] | null;
 }
 
 /**
@@ -986,7 +1032,13 @@ export async function fetchIntent(id: string): Promise<Intent | null> {
     apps: r.apps,
     appDIDs: r.appDIDs,
   });
-  return r.executor ? { ...intent, executor: r.executor } : intent;
+  const resources: IntentResource[] = (r.resources ?? []).map((x) => ({
+    resourceID: x.resourceID,
+    name: x.name ?? "",
+    url: x.url || x.resourceID,
+    trustStatus: trustStatusValue(x.trustStatus),
+  }));
+  return { ...intent, resources, warnings: warningList(r.warnings), ...(r.executor ? { executor: r.executor } : {}) };
 }
 
 interface PagedAgentInteractions {
@@ -1202,12 +1254,41 @@ function mapToolAgentScore(e: ApiToolAgentScoreEntry): ToolAgentScore {
  */
 /* ============ Resources (outside services agents and apps call) ============ */
 
+/** An admin's trust decision on a resource. Until one is made it is "Unreviewed". */
+export type TrustStatus = "Unreviewed" | "Flagged" | "Trusted";
+export const TRUST_STATUSES: TrustStatus[] = ["Unreviewed", "Flagged", "Trusted"];
+
+/** Anything unrecognised (or missing) reads as "Unreviewed", as the server treats an unset status. */
+export const trustStatusValue = (v: unknown): TrustStatus =>
+  TRUST_STATUSES.includes(v as TrustStatus) ? (v as TrustStatus) : "Unreviewed";
+
+/** A destination an intent reached (/intent-info's `resources`), with its live trust status. */
+export interface IntentResource {
+  resourceID: string;
+  name: string;
+  url: string;
+  trustStatus: TrustStatus;
+}
+
+/**
+ * One trust status for a whole intent, from its destinations: any flagged destination flags the
+ * intent; otherwise it is trusted only when every destination is; otherwise unreviewed. Null
+ * when the intent reached no recorded destination.
+ */
+export function intentTrustStatus(resources: IntentResource[] | undefined): TrustStatus | null {
+  if (!resources || resources.length === 0) return null;
+  if (resources.some((r) => r.trustStatus === "Flagged")) return "Flagged";
+  if (resources.every((r) => r.trustStatus === "Trusted")) return "Trusted";
+  return "Unreviewed";
+}
+
 /** A row of GET /resources-list. */
 export interface ResourceSummary {
   /** The resource's URL; pass it (URL-encoded) to /resource-info. */
   resourceID: string;
   name: string;
   url: string;
+  trustStatus: TrustStatus;
   intentCount: number;
   credentialCount: number;
 }
@@ -1236,13 +1317,37 @@ const paged = <T,>(p: ApiPaged<T> | undefined, pageSize: number) => ({
   totalPages: p?.totalPages ?? 1,
 });
 
-/** GET /resources-list: the org's resources, a page at a time. */
-export async function fetchResources(page = 1, pageSize = 10): Promise<PagedResources> {
+/**
+ * GET /resources-list: the org's resources, a page at a time. With `trustStatus`, only those
+ * with that status (the totals then count the filtered set).
+ */
+export async function fetchResources(page = 1, pageSize = 10, trustStatus?: TrustStatus): Promise<PagedResources> {
   const r = await apiRequest<{ resourcesList?: ResourceSummary[] | null; total?: number; page?: number; pageSize?: number; totalPages?: number }>(
     "/resources-list",
-    { query: { page, pageSize } },
+    { query: { page, pageSize, ...(trustStatus ? { trustStatus } : {}) } },
   );
-  return paged({ list: r.resourcesList, total: r.total, page: r.page, pageSize: r.pageSize, totalPages: r.totalPages }, pageSize);
+  const p = paged({ list: r.resourcesList, total: r.total, page: r.page, pageSize: r.pageSize, totalPages: r.totalPages }, pageSize);
+  return { ...p, items: p.items.map((i) => ({ ...i, trustStatus: trustStatusValue(i.trustStatus) })) };
+}
+
+/**
+ * POST /update-resource-trust-status (admins only): set a resource's trust status. Returns the
+ * resource as the server now has it; callers update their row from it instead of refetching.
+ */
+export async function updateResourceTrustStatus(
+  resourceID: string,
+  trustStatus: TrustStatus,
+): Promise<{ resourceID: string; name: string; url: string; trustStatus: TrustStatus }> {
+  const r = await apiRequest<{ resourceID?: string; name?: string; url?: string; trustStatus?: string }>("/update-resource-trust-status", {
+    method: "POST",
+    body: { resourceID, trustStatus },
+  });
+  return {
+    resourceID: r.resourceID ?? resourceID,
+    name: r.name ?? "",
+    url: r.url ?? resourceID,
+    trustStatus: trustStatusValue(r.trustStatus ?? trustStatus),
+  };
 }
 
 /** An intent that reached a resource, with the credentials it presented there (empty if none). */
@@ -1291,6 +1396,7 @@ export async function fetchResourceInfo(
     resourceID: r.resourceID,
     name: r.name,
     url: r.url,
+    trustStatus: trustStatusValue(r.trustStatus),
     intentCount: r.intentCount ?? 0,
     credentialCount: r.credentialCount ?? 0,
     intents: { ...intents, items: intents.items.map((i) => ({ ...i, credentialIDs: i.credentialIDs ?? [] })) },
@@ -1406,9 +1512,21 @@ export interface CredentialParty {
   lastUsedAt: string;
 }
 
+/** A resource a credential was presented to, with the full URLs it was used on there. */
+export interface CredentialResource {
+  resourceID: string;
+  name: string;
+  trustStatus: TrustStatus;
+  urls: string[];
+  intentCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
 export interface CredentialInfo extends CredentialSummary {
   /** Most recently used first. */
   intents: { items: CredentialIntent[]; total: number; page: number; pageSize: number; totalPages: number };
+  resources: CredentialResource[];
   users: CredentialParty[];
   agents: CredentialParty[];
   tools: CredentialParty[];
@@ -1430,6 +1548,8 @@ export async function fetchCredentialInfo(credentialID: string, intentsPage = 1,
     agents?: CredentialParty[] | ApiPaged<CredentialParty> | null;
     tools?: CredentialParty[] | ApiPaged<CredentialParty> | null;
     unknown?: CredentialParty[] | ApiPaged<CredentialParty> | null;
+    /** trustStatus is free text on the wire until trustStatusValue maps it. */
+    resources?: (Partial<Omit<CredentialResource, "trustStatus">> & { trustStatus?: string })[] | null;
   };
   const r = await apiRequest<Wire>("/credential-info", { query: { credentialID, intentsPage, intentsPageSize } });
   const intents = Array.isArray(r.intents)
@@ -1442,6 +1562,17 @@ export async function fetchCredentialInfo(credentialID: string, intentsPage = 1,
     agents: listOf(r.agents),
     tools: listOf(r.tools),
     unknown: listOf(r.unknown),
+    resources: (r.resources ?? [])
+      .filter((x) => !!x.resourceID)
+      .map((x) => ({
+        resourceID: x.resourceID as string,
+        name: x.name ?? "",
+        trustStatus: trustStatusValue(x.trustStatus),
+        urls: x.urls ?? [],
+        intentCount: x.intentCount ?? 0,
+        firstSeenAt: x.firstSeenAt ?? "",
+        lastSeenAt: x.lastSeenAt ?? "",
+      })),
   };
 }
 

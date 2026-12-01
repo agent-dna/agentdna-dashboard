@@ -166,10 +166,11 @@ export function AgentsToolsPage() {
     },
   ];
 
-  // Tab counts come from the same metrics as the cards above; the paged lists only know
-  // their current page. Fall back to the list's own total until the metrics arrive.
+  // The Agents tab count comes from the same metrics as the cards above, falling back to the
+  // list's own total until they arrive. The Apps tab counts /tools-list's total, so it always
+  // matches the list below it.
   const agentsTabCount = countLoading ? agentsTotal : agentCount;
-  const appsTabCount = noAgents ? 0 : metricsLoading ? toolsTotal : m.totalApps || toolsTotal;
+  const appsTabCount = toolsTotal;
 
   return (
     <div className="page">
@@ -195,7 +196,8 @@ export function AgentsToolsPage() {
 
       <div className="metrics">
         <MetricTile label="Total Agents" value={agentCount} icon="agents" sparkColor="#2563EB" spark={[]} />
-        <MetricTile label="Total Apps" value={noAgents ? 0 : m.totalApps} icon="box" sparkColor="#0A2240" spark={[]} />
+        {/* Same source as the Apps tab and list: /tools-list's total. */}
+        <MetricTile label="Total Apps" value={toolsTotal} icon="box" sparkColor="#0A2240" spark={[]} />
         <MetricTile
           label="Total Interactions"
           value={noAgents ? 0 : m.totalInteractions.toLocaleString()}
@@ -244,7 +246,7 @@ export function AgentsToolsPage() {
             interactions: a.totalInteractions,
             threats: a.totalThreats,
           }))}
-          totalApps={agentsAppsMetrics.metrics.totalApps}
+          totalApps={toolsTotal}
           rowHref={(r) => `/tools/${encodeURIComponent(r.name)}`}
           onViewAll={() => navigate("/agents", { state: { tab: "tools" } })}
         />

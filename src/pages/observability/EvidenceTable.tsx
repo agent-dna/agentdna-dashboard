@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { authTone, type AuthEvidence } from "../../api/observability";
 import { DestinationLogo } from "../../components/DestinationLogo";
 import { parseDestination } from "../../lib/destination";
-import { ms, shortId } from "./format";
+import { identityLabel, ms, shortId } from "./format";
 
 /**
  * A step's auth checks, split the way the calls happened:
@@ -19,17 +19,18 @@ const sentence = (s: string) => {
   return t ? t[0].toUpperCase() + t.slice(1) : "";
 };
 
-/** "bearer_opaque" → "Bearer", "none" → "None", "api_key" → "API key". */
-function loginLabel(m: string): string {
+/** "bearer_opaque" → "Bearer", "none" → "None", "api_key" → "API key", "jwt" → "JWT". */
+export function loginLabel(m: string): string {
   const s = (m || "").toLowerCase();
   if (!s) return "";
   if (s.startsWith("bearer")) return "Bearer";
   if (s === "api_key" || s === "apikey") return "API key";
+  if (s === "jwt") return "JWT";
   return sentence(s);
 }
 
 /** "09:11:42.07": local time to the hundredth of a second; the full date and time go in the tooltip. */
-function clockAt(iso: string): { short: string; full: string } | null {
+export function clockAt(iso: string): { short: string; full: string } | null {
   const t = ms(iso);
   if (t == null) return null;
   const d = new Date(t);
@@ -39,7 +40,7 @@ function clockAt(iso: string): { short: string; full: string } | null {
 }
 
 /** "accepted" → "OK"; anything else as the server sent it. */
-const statusLabel = (status: string) => (authTone(status) === "ok" ? "OK" : (status || "unknown").toLowerCase());
+export const statusLabel = (status: string) => (authTone(status) === "ok" ? "OK" : (status || "unknown").toLowerCase());
 
 const Empty = () => <span className="evt-none" aria-label="None">—</span>;
 
@@ -47,6 +48,14 @@ const Empty = () => <span className="evt-none" aria-label="None">—</span>;
 
 /** What happened to the credential on a check, across the whole intent. */
 export type TokenActivity = "Issued" | "Forwarded" | "Switched";
+/** The warning a Switched token raises: an agent changed the credential partway through the run. */
+export const SWITCHED_WARNING = { code: 5103, label: "Identity switched mid-run" } as const;
+export const switchedTitle = `Warning ${SWITCHED_WARNING.code} · ${SWITCHED_WARNING.label}`;
+/** The warning a No Auth check raises when it still went somewhere: it reached a destination unauthenticated. */
+export const NO_AUTH_WARNING = { code: 5104, label: "No auth or weak auth" } as const;
+export const noAuthTitle = `Warning ${NO_AUTH_WARNING.code} · ${NO_AUTH_WARNING.label}`;
+/** Weak auth, which also raises 5104: HTTP Basic (a reusable username and password on every call). */
+export const isWeakAuth = (e: AuthEvidence) => (e.authMethod || "").trim().toLowerCase().startsWith("basic");
 /** A check, or a hop, made without any credential: no fingerprint and no auth method. */
 export const NO_AUTH = "No Auth";
 export const isNoAuth = (e: AuthEvidence) => {
@@ -68,17 +77,19 @@ const SOURCE_ORDER: Record<string, number> = { client_out: 0, gateway: 1, server
 /**
  * Follows credentials through an intent, step by step in chain order (and within a step in the
  * order its checks were seen):
- *  - the first credential in the intent is Issued;
  *  - a credential seen earlier in the intent is Forwarded;
- *  - a credential never seen before (after the first) is Switched. That includes a server_in that
- *    differs from its own step's client_out.
- * A token's holder is whoever first presented it: the step's `from` for client_out / gateway /
+ *  - a new credential presented by an agent, once a credential is already in play, is Switched:
+ *    the agent changed identity mid-run (warning 5103);
+ *  - any other new credential is Issued: an app, tool or user starting one, or the run's first.
+ * A token's holder is whoever presented it: the step's `from` for client_out / gateway /
  * server_in, and its `to` for server_out (the receiver's own call to its destination).
+ * `isAgent` says whether a holder DID is an agent; unknown parties count as not agents.
  * Checks without a credential ID can't be followed and are left out.
  */
 export function buildTokenTrail(
   steps: { interactionID: string; from: string; to: string }[],
   evidenceOf: Map<string, AuthEvidence[]>,
+  isAgent: (did: string) => boolean,
 ): TokenTrail {
   const trail: TokenTrail = new Map();
   const holderOf = new Map<string, string>();
@@ -97,7 +108,7 @@ export function buildTokenTrail(
         continue;
       }
       const holder = (e.source || "").toLowerCase() === "server_out" ? s.to : s.from;
-      trail.set(e, { activity: holderOf.size === 0 ? "Issued" : "Switched", holder });
+      trail.set(e, { activity: holderOf.size > 0 && isAgent(holder) ? "Switched" : "Issued", holder });
       holderOf.set(id, holder);
     }
   }
@@ -204,15 +215,21 @@ export function EvidenceTable({ checks, tokens, name, to }: {
   };
   const seen = [...checks].sort((a, b) => (ms(a.observedAt) ?? 0) - (ms(b.observedAt) ?? 0));
   // A credential seen as sent (client_out) and as received (server_in) with nothing else different
-  // is one row: the first, caller-side one, which also carries the right token activity.
+  // is one row: the first, caller-side one, which also carries the right token activity. The auth
+  // status doesn't split them (one side often didn't see the result); the row shows the decisive
+  // one: rejected if either side rejected, else accepted if either accepted, else as recorded.
   const sameAs = (e: AuthEvidence) =>
-    [e.credentialID, e.keyVersion, e.authMethod, e.identityID, e.authStatus, destinationOf(e).label].join("\u0000");
+    [e.credentialID, e.keyVersion, e.authMethod, e.identityID, destinationOf(e).label].join("\u0000");
   const rank = (e: AuthEvidence) => SOURCE_ORDER[(e.source || "").toLowerCase()] ?? 9;
+  const statusOf = new Map<AuthEvidence, string>();
   const rows = seen.filter((e) => {
     // Of identical checks, keep the caller-side one, whatever order their clocks put them in.
     const twins = seen.filter((x) => sameAs(x) === sameAs(e));
     const keep = twins.reduce((best, x) => (rank(x) < rank(best) ? x : best), twins[0]);
-    return keep === e;
+    if (keep !== e) return false;
+    const decisive = twins.find((x) => authTone(x.authStatus) === "bad") ?? twins.find((x) => authTone(x.authStatus) === "ok") ?? e;
+    statusOf.set(e, decisive.authStatus);
+    return true;
   });
   // When each request was seen: its first check's time (rows are already in that order). Checks
   // without a request ID count on their own, so their time still shows.
@@ -242,30 +259,41 @@ export function EvidenceTable({ checks, tokens, name, to }: {
           </thead>
           <tbody>
             {rows.map((e, k) => {
-              const tone = authTone(e.authStatus);
+              const status = statusOf.get(e) ?? e.authStatus;
+              const tone = authTone(status);
               const tok = tokens?.get(e);
+              const dest = destinationOf(e);
               return (
                 <tr key={`${e.requestID}:${e.source}:${k}`}>
                   <td title={tok?.holder || undefined}>{tok ? name(tok.holder) : <Empty />}</td>
                   {/* Acting as: the identity the credential carries, i.e. on whose behalf it was used. */}
-                  <td className="evt-mono" title={e.identityID || undefined}>{e.identityID ? shortId(e.identityID) : <Empty />}</td>
+                  {(() => {
+                    const who = identityLabel(e);
+                    return who
+                      ? <td className={who.named ? undefined : "evt-mono"} title={who.title}>{who.text}</td>
+                      : <td><Empty /></td>;
+                  })()}
                   <td>
-                    {tok ? <span className={tokClass(tok.activity)}>{tok.activity}</span>
-                      : isNoAuth(e) ? <span className={tokClass(NO_AUTH)} title="Sent without a credential">{NO_AUTH}</span>
+                    {tok ? <span className={tokClass(tok.activity)} title={tok.activity === "Switched" ? switchedTitle : undefined}>{tok.activity}</span>
+                      : isNoAuth(e)
+                        ? dest.label
+                          ? <span className={`${tokClass(NO_AUTH)} warn`} title={`${noAuthTitle}: sent to ${dest.label} without a credential`}>{NO_AUTH}</span>
+                          : <span className={tokClass(NO_AUTH)} title="Sent without a credential">{NO_AUTH}</span>
                       : <Empty />}
                   </td>
-                  <td>{loginLabel(e.authMethod) || <Empty />}</td>
+                  <td>
+                    {isWeakAuth(e)
+                      ? <span className="evt-tok noauth warn" title={`${noAuthTitle}: Basic auth sends a reusable username and password`}>{loginLabel(e.authMethod)}</span>
+                      : loginLabel(e.authMethod) || <Empty />}
+                  </td>
                   <td
                     className="evt-mono evt-key"
                     title={e.credentialID ? `${e.credentialID}${e.keyVersion ? `\nKey version ${e.keyVersion}` : ""}` : undefined}
                   >
                     {e.credentialID ? shortId(e.credentialID) : <Empty />}
                   </td>
-                  {(() => {
-                    const d = destinationOf(e);
-                    return <td title={d.raw || undefined}>{d.label || <Empty />}</td>;
-                  })()}
-                  <td className={`evt-status ${tone}`}>{statusLabel(e.authStatus)}</td>
+                  <td title={dest.raw || undefined}>{dest.label || <Empty />}</td>
+                  <td className={`evt-status ${tone}`}>{statusLabel(status)}</td>
                 </tr>
               );
             })}

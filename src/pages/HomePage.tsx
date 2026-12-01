@@ -368,11 +368,11 @@ export function HomePage() {
   }
 
 
-  // Calculate critical/high severity threat counts
-  const criticalThreats = (topThreats || []).filter(t => getThreatSeverity(t.threatCode) === "Critical").reduce((sum, t) => sum + t.count, 0);
-  const highThreats = (topThreats || []).filter(t => getThreatSeverity(t.threatCode) === "High").reduce((sum, t) => sum + t.count, 0);
-  const mediumThreats = (topThreats || []).filter(t => getThreatSeverity(t.threatCode) === "Medium").reduce((sum, t) => sum + t.count, 0);
-  const lowThreats = (topThreats || []).filter(t => getThreatSeverity(t.threatCode) === "Low").reduce((sum, t) => sum + t.count, 0);
+  // Severity counts for the Incidents card, from /top-threats' own `severity`.
+  const criticalThreats = (topThreats || []).filter(t => t.severity === "Critical").reduce((sum, t) => sum + t.count, 0);
+  const highThreats = (topThreats || []).filter(t => t.severity === "High").reduce((sum, t) => sum + t.count, 0);
+  const mediumThreats = (topThreats || []).filter(t => t.severity === "Medium").reduce((sum, t) => sum + t.count, 0);
+  const lowThreats = (topThreats || []).filter(t => t.severity === "Low").reduce((sum, t) => sum + t.count, 0);
   // Shared by the Incidents card's legend row and its severity bar, so the two always match.
   const severitySegments = [
     { label: "Critical", count: criticalThreats, color: INCIDENT_SEVERITY_COLORS.Critical },
@@ -462,10 +462,6 @@ export function HomePage() {
           </div>
         </div>
         <div className="right">
-<button className="btn">
-            <Icon name="refresh" size={14} />
-            Refresh
-          </button>
           <button className="btn primary" onClick={handleExport}>
             <Icon name="download" size={14} />
             Export
@@ -999,26 +995,6 @@ export function HomePage() {
             {/* The switch renders in both views — when it only showed on the graph,
                 the incidents view was a one-way door. */}
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              {chartTab === "threats" && (
-                <button
-                  style={{
-                    background: "transparent",
-                    border: "1px solid var(--line)",
-                    borderRadius: 6,
-                    padding: "4px 10px",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: "var(--fg-muted)",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
-                  Last 24h
-                  <Icon name="chevronDown" size={12} style={{ color: "var(--fg-muted)" }} />
-                </button>
-              )}
               <div style={{ display: "flex", background: "var(--bg-3)", borderRadius: 6, padding: 2, flexShrink: 0 }}>
                 {([{ key: "graph", label: "Graph" }, { key: "threats", label: "Incidents" }] as const).map((t) => {
                   const active = chartTab === t.key;
@@ -1111,7 +1087,7 @@ export function HomePage() {
                     </div>
                     <div style={{ fontSize: 12.5, fontWeight: 720, color: "var(--fg)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{titleOrUnknown(t.title)}</div>
                     <div style={{ textAlign: "right" }}>
-                      <SeverityPill severity={getThreatSeverity(t.threatCode)} />
+                      <SeverityPill severity={t.severity} />
                     </div>
                     <div style={{ textAlign: "right", fontFamily: "var(--font-mono)", fontSize: 12.5, fontWeight: 840, color: "var(--fg)", fontVariantNumeric: "tabular-nums" }}>
                       {t.count.toLocaleString()}
