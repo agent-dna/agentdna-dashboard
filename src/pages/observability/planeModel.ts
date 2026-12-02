@@ -67,6 +67,8 @@ export interface PlaneEdge {
   split?: { allowed: number; elevated: number; flagged: number };
   /** Extra tooltip lines. */
   tips?: string[];
+  /** User → agent with no direct message: the agent was reached through other agents. Same line, but no count pill. */
+  indirect?: boolean;
 }
 
 /**
@@ -378,10 +380,22 @@ export function buildPlaneModel({ graph, users, userFlow, agentFlow, intents }: 
       direct.add(to);
       addFlow([u, to], [addEdge(rollupEdge(u, to, e))]);
     }
-    // Agents that worked on the user's intents without the user messaging them: lit, no line.
+    // Agents that worked on the user's intents without the user messaging them (an orchestrator
+    // handed the work on): a line like a direct one, so a path through them still starts at the user.
     for (const x of userFlow.involvedAgents ?? []) {
       const a = nodeId("a", x.agentDID);
-      if (nodes[u] && nodes[a] && !direct.has(a)) addFlow([u, a], [], x.outcome);
+      const id = `${u}>${a}`;
+      if (!nodes[u] || !nodes[a] || direct.has(a) || edges.has(id)) continue;
+      const e = addEdge({
+        id,
+        from: u,
+        to: a,
+        n: x.count,
+        st: x.outcome,
+        indirect: true,
+        tips: ["Not messaged by the user directly · reached through other agents", `${plural(x.intentsCount, "intent")} with this user`],
+      });
+      addFlow([u, a], [e]);
     }
   }
 

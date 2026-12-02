@@ -786,7 +786,8 @@ export function InteractionPlane() {
               if (offscreen) return null;
               // Lines into the intent column carry no count; the line's colour and dash still show its status.
               if (nodeAt(e.to)?.t === "i") return null;
-              if (e.st === "allowed" && e.n < PILL_THRESHOLD && vis !== "lit") {
+              // An indirect line's count isn't user → agent traffic, so it gets a dot (count on hover), not a pill.
+              if (e.indirect || (e.st === "allowed" && e.n < PILL_THRESHOLD && vis !== "lit")) {
                 return (
                   <div key={e.id} className="ip-dot" style={{ left: cx, top: my, opacity: muted ? 0.25 : 1 }} {...edgeHover(e.id)} />
                 );
