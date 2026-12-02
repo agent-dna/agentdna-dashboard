@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { InspectButton } from "../components/InspectButton";
@@ -202,6 +202,13 @@ export function HomePage() {
   const { openDrawer } = useDrawer();
 
   const [bottomTab, setBottomTab] = useState<"intents" | "threats">("intents");
+  /** The Intents / Incidents table at the bottom of the page. */
+  const bottomTableRef = useRef<HTMLDivElement>(null);
+  /** Switch the bottom table to Incidents and scroll down to it. */
+  const showIncidents = () => {
+    setBottomTab("threats");
+    bottomTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const [intentsPage, setIntentsPage] = useState(1);
   const [threatsPage, setThreatsPage] = useState(1);
   const [volumeTab, setVolumeTab] = useState<"agents" | "apps">("apps");
@@ -1083,7 +1090,7 @@ export function HomePage() {
                   <span style={{ fontSize: 12, color: "var(--fg-muted)" }}>
                     Showing top {topThreatsShown.length} of {topThreats.length} incident type{topThreats.length === 1 ? "" : "s"}
                   </span>
-                  <button onClick={() => setBottomTab("threats")} style={{ background: "none", border: "none", fontSize: 12, fontWeight: 600, color: "var(--fg)", cursor: "pointer", padding: 0 }}>View all incidents →</button>
+                  <button onClick={showIncidents} style={{ background: "none", border: "none", fontSize: 12, fontWeight: 600, color: "var(--fg)", cursor: "pointer", padding: 0 }}>View all incidents →</button>
                 </div>
               )}
             </>
@@ -1265,7 +1272,7 @@ export function HomePage() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card" ref={bottomTableRef}>
         <div className="tb-toolbar">
           <div className="filters">
             {([{ key: "intents", label: "Intents", count: intentsTotal }, { key: "threats", label: "Incidents", count: threatsListTotal }] as const).map((t) => (
