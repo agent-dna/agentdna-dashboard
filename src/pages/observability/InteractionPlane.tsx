@@ -232,15 +232,22 @@ export function InteractionPlane() {
   const pickedPeer = (userMode ? ref("u") : ref("p")) && ref("a") ? ref("r") : null;
   const pickedApp = userMode ? (ref("u") && ref("a") ? ref("p") : null) : ref("p");
 
+  // The picked person as the user-scoped calls address them: their card's DID plus its email, so
+  // the server covers every DID they hold. People without an email send only the DID. The email is
+  // in the query keys, so a call made before it was known runs again.
+  const pickedEmail = (pickedUser && users.find((u) => u.userDID === pickedUser)?.email?.trim()) || undefined;
+  const who = pickedUser ? { userDID: pickedUser, email: pickedEmail } : null;
+  const whoKey = `${pickedUser}:${pickedEmail ?? ""}`;
+
   // User-first calls.
-  const userFlow = useObsQuery(userMode && pickedUser && `flow:${pickedUser}`, () => fetchObsUserFlow(REST, pickedUser!));
+  const userFlow = useObsQuery(userMode && who && `flow:${whoKey}`, () => fetchObsUserFlow(REST, who!));
   const agentFlow = useObsQuery(
-    userMode && pickedUser && pickedAgent && `aflow:${pickedUser}:${pickedAgent}`,
-    () => fetchObsAgentFlow(REST, pickedUser!, pickedAgent!),
+    userMode && who && pickedAgent && `aflow:${whoKey}:${pickedAgent}`,
+    () => fetchObsAgentFlow(REST, who!, pickedAgent!),
   );
   const peerFlow = useObsQuery(
-    userMode && agentFlow.data && pickedPeer && `aflow:${pickedUser}:${pickedAgent}:${pickedPeer}`,
-    () => fetchObsAgentFlow(REST, pickedUser!, pickedAgent!, pickedPeer!),
+    userMode && agentFlow.data && pickedPeer && `aflow:${whoKey}:${pickedAgent}:${pickedPeer}`,
+    () => fetchObsAgentFlow(REST, who!, pickedAgent!, pickedPeer!),
   );
   // App-first calls.
   const appFlow = useObsQuery(
@@ -281,8 +288,8 @@ export function InteractionPlane() {
    */
   const showIntents = !!pickedUser && !!pickedAgent;
   const intents = useObsQuery(
-    showIntents && `intents:${pickedUser}:${pickedAgent}:${pickedPeer ?? ""}:${pickedApp ?? ""}`,
-    () => fetchObsIntents(REST, pickedUser!, pickedAgent!, { peerDID: pickedPeer ?? undefined, appDID: pickedApp ?? undefined }),
+    showIntents && `intents:${whoKey}:${pickedAgent}:${pickedPeer ?? ""}:${pickedApp ?? ""}`,
+    () => fetchObsIntents(REST, who!, pickedAgent!, { peerDID: pickedPeer ?? undefined, appDID: pickedApp ?? undefined }),
   );
   // The server reports an intent blocked on an agent → agent or executor hop as "allowed" with
   // no flags, so check the ones that look clean against /intent-info and count their threat hops.
@@ -318,11 +325,16 @@ export function InteractionPlane() {
         intents: picks && pickedApp ? { ...picks, appDID: pickedApp } : null,
       });
     }
+    // With `email` the server answers for the person's most recently active DID, which is normally
+    // the card's but not guaranteed. The plane builds the user node from `userDID` and drops the
+    // lines when no card matches, so pin it to the picked card.
+    const asCard = <T extends { userDID: string }>(d: T | null): T | null => (d && pickedUser ? { ...d, userDID: pickedUser } : d);
+    const base = asCard(agentFlow.data);
     return buildPlaneModel({
       graph: graph.data,
       users,
-      userFlow: userFlow.data,
-      agentFlow: agentFlow.data ? { base: agentFlow.data, narrowed: pickedPeer ? peerFlow.data : null } : null,
+      userFlow: asCard(userFlow.data),
+      agentFlow: base ? { base, narrowed: pickedPeer ? asCard(peerFlow.data) : null } : null,
       intents: picks ? { ...picks, appDID: pickedApp } : null,
     });
   }, [

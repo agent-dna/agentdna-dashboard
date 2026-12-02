@@ -77,8 +77,27 @@ export interface ObsUsersPage extends Paged {
   usersList: ObsUser[];
 }
 
-export interface ObsUserFlow {
+/**
+ * Who a user-scoped call is about. With `email` the server covers every DID registered under it
+ * (docs/observability-api.md §4.7); without it, just `userDID`. An older backend ignores `email`.
+ */
+export interface ObsUserRef {
   userDID: string;
+  email?: string;
+}
+
+/** Added to a user-scoped response only when `email` was sent. */
+interface ObsByEmail {
+  /** The email as stored. */
+  email?: string;
+  /** Every DID the email resolved to. */
+  userDIDs?: string[];
+}
+
+export interface ObsUserFlow extends ObsByEmail {
+  /** With `email`, the person's most recently active DID: normally the card's, but not guaranteed. */
+  userDID: string;
+  /** With `email`, one edge per agent across all the person's DIDs. */
   agentEdges: ObsGateEdge[];
   agentAppEdges: ObsGateEdge[];
   /** Every agent that took part in this user's intents, not only the ones the user messaged directly. */
@@ -115,7 +134,8 @@ export interface ObsAgentFlowApp extends ObsHopRollup {
   intentsCount: number;
 }
 
-export interface ObsAgentFlow {
+export interface ObsAgentFlow extends ObsByEmail {
+  /** With `email`, the person's most recently active DID (see ObsUserFlow). */
   userDID: string;
   agentDID: string;
   peerDID: string | null;
@@ -165,7 +185,7 @@ export interface ObsIntent {
   reviewStatus: string;
 }
 
-export interface ObsIntentsPage extends Paged {
+export interface ObsIntentsPage extends Paged, ObsByEmail {
   intentsList: ObsIntent[];
 }
 
@@ -229,7 +249,8 @@ export interface ObsPathIntent {
 }
 
 export interface ObsPath {
-  user: { did: string; name: string };
+  /** `did` is the DID that started the path, even when the call was filtered by `email`. */
+  user: { did: string; name: string; email?: string };
   agent: { did: string; name: string };
   peer?: { did: string; name: string } | null;
   app: { did: string; name: string } | null;
@@ -256,6 +277,8 @@ export interface ObsScope {
 
 export interface ObsPathFilter {
   userDID?: string;
+  /** Every DID under this email (§4.7). Nothing sends it yet. */
+  email?: string;
   agentDID?: string;
   peerDID?: string;
   appDID?: string;
@@ -271,22 +294,27 @@ export const fetchObsGraph = (s: ObsScope) =>
 export const fetchObsUsers = (s: ObsScope, page: number, pageSize = 50, search?: string) =>
   apiRequest<ObsUsersPage>("/observability-users", { query: { ...s, page, pageSize, search } });
 
-export const fetchObsUserFlow = (s: ObsScope, userDID: string) =>
-  apiRequest<ObsUserFlow>("/observability-user-flow", { query: { ...s, userDID } });
+export const fetchObsUserFlow = (s: ObsScope, who: ObsUserRef) =>
+  apiRequest<ObsUserFlow>("/observability-user-flow", { query: { ...s, userDID: who.userDID, email: who.email } });
 
-export const fetchObsAgentFlow = (s: ObsScope, userDID: string, agentDID: string, peerDID?: string) =>
-  apiRequest<ObsAgentFlow>("/observability-agent-flow", { query: { ...s, userDID, agentDID, peerDID } });
+export const fetchObsAgentFlow = (s: ObsScope, who: ObsUserRef, agentDID: string, peerDID?: string) =>
+  apiRequest<ObsAgentFlow>("/observability-agent-flow", {
+    query: { ...s, userDID: who.userDID, email: who.email, agentDID, peerDID },
+  });
 
 export const fetchObsAppFlow = (s: ObsScope, appDID: string, agentDID: string, peerDID?: string) =>
   apiRequest<ObsAppFlow>("/observability-app-flow", { query: { ...s, appDID, agentDID, peerDID } });
 
 export const fetchObsIntents = (
   s: ObsScope,
-  userDID: string,
+  who: ObsUserRef,
   agentDID: string,
   f: { peerDID?: string; appDID?: string } = {},
   pageSize = 30,
-) => apiRequest<ObsIntentsPage>("/observability-intents", { query: { ...s, userDID, agentDID, ...f, page: 1, pageSize } });
+) =>
+  apiRequest<ObsIntentsPage>("/observability-intents", {
+    query: { ...s, userDID: who.userDID, email: who.email, agentDID, ...f, page: 1, pageSize },
+  });
 
 export const fetchObsPaths = (s: ObsScope, f: ObsPathFilter, pageSize = 50) =>
   apiRequest<ObsPathsPage>("/observability-paths", { query: { ...s, ...f, page: 1, pageSize } });

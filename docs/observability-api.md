@@ -274,7 +274,7 @@ interface PagedObservabilityUsers {
 
 Step 1: everything needed to highlight a picked user's slice, including **user-scoped** agent→app edges.
 
-**Query:** `userDID` (required), `range`, `status`
+**Query:** `userDID` (required, or `email`, §4.7), `range`, `status`
 
 **Response `data`:**
 ```ts
@@ -296,7 +296,7 @@ interface ObservabilityUserFlow {
 
 Step 2: the intents column, which appears only once a user **and** an agent are picked.
 
-**Query:** `userDID` (required), `agentDID` (required), `appDID` (optional), `range`, `status`, `page` (default 1), `pageSize` (default 50)
+**Query:** `userDID` (required, or `email`, §4.7), `agentDID` (required), `appDID` (optional), `range`, `status`, `page` (default 1), `pageSize` (default 50)
 
 **Response `data`:**
 ```ts
@@ -329,7 +329,7 @@ Rows for the table under the plane. The grain depends on the selection:
 - `userDID` **and** `agentDID` given → one row per **(user, agent, app, intent)**
 - otherwise → one row per **(user, agent, app)** with `intent = null`, carrying the worst outcome of the paths it stands for
 
-**Query:** `userDID?`, `agentDID?`, `appDID?`, `intentID?`, `range`, `status`, `page` (default 1), `pageSize` (default 50)
+**Query:** `userDID?`, `email?` (§4.7), `agentDID?`, `appDID?`, `intentID?`, `range`, `status`, `page` (default 1), `pageSize` (default 50)
 
 **Response `data`:**
 ```ts
@@ -354,6 +354,28 @@ interface PagedObservabilityPaths {
 type WallResult = "pass" | "fail" | "review" | "not_tracked";
 ```
 **Derivation:** build paths from classified hops (§3.1–3.3) and filter by whichever of `userDID/agentDID/appDID/intentID` are present. A wall's `result` is its worst result across the row's hops, and `count` is the number of hops. With no selection and `status=all` the table is empty in the UI, so the frontend won't call it then. With `status=risk|flagged` and no selection it lists the flagged paths org-wide.
+
+---
+
+### 4.7 Addressing a person by `email`
+
+A person can hold several DIDs (one per registration) under one email, and the plane shows them as one card. `/observability-user-flow`, `/observability-agent-flow` (§9.3), `/observability-intents` and `/observability-paths` also take `email`. With it, the server covers every DID registered under that address, not just one `userDID`.
+
+**Query:**
+- `email` or `userDID` is required wherever `userDID` was required (user-flow, agent-flow, intents). On paths both are optional.
+- The dashboard sends both, from the picked card. A backend without this change ignores `email`, and calls with only `userDID` behave exactly as before.
+- Admins: the email matches without regard to case. Non-admins can only send their own email (any other gets 403), and it covers only the account they're logged in as.
+
+**Errors:** an email with no DIDs in the org → 404 `"user not found"`. Neither `email` nor `userDID` → 400 `"email or userDID is required"`, or on agent-flow and intents `"email or userDID, and agentDID, are required"`.
+
+**Response, only when `email` was sent:** user-flow, agent-flow and intents add
+```ts
+email: string;       // as stored
+userDIDs: string[];  // every DID the email resolved to
+```
+- `userDID` is the person's most recently active DID. That's the same rule as `/observability-users`' order, so normally it's the card's DID, but it isn't guaranteed. The dashboard keys the plane on the card's DID, not on this field.
+- user-flow `agentEdges` has one edge per agent across all the DIDs (without `email`, one per DID), each with `from` = the response's `userDID`. `agentAppEdges` and `involvedAgents` stay one entry per agent → app pair or agent.
+- paths rows add `user.email`. Each row's `user.did` is still the DID that started that path.
 
 ---
 
@@ -508,7 +530,7 @@ Gates are hidden in the UI. `summary.gates`, `GateEdge.walls` and path `gate1`/`
 
 #### New: `GET /observability-agent-flow`
 
-**Query:** `userDID` (required), `agentDID` (required), `peerDID` (optional), `range`, `status`
+**Query:** `userDID` (required, or `email`, §4.7), `agentDID` (required), `peerDID` (optional), `range`, `status`
 
 **Response `data`:**
 ```ts
