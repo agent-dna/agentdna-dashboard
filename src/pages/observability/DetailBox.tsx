@@ -36,9 +36,9 @@ interface DetailBoxProps {
 
 const NEXT_HINT: Record<PlaneMode, Record<PlaneColumn, string>> = {
   user: {
-    u: "Pick an agent to see the agents it worked with and the apps involved.",
-    a: "Pick a peer agent to narrow the apps to the intents they shared, or an app to see intents.",
-    r: "Pick an app to see the intents the two agents shared there.",
+    u: "Pick an agent to see its intents, the agents it worked with and the apps involved.",
+    a: "Pick a peer agent or an app to narrow the intents, or an intent to see its detail.",
+    r: "Pick an app to narrow the intents to it, or an intent to see its detail.",
     p: "Pick an intent to see its detail.",
     i: "",
   },

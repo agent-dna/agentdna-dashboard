@@ -275,13 +275,14 @@ export function InteractionPlane() {
       : pickedAgent && appFlow.data && appAgentUsers && { list: appAgentUsers, total: appAgentUsers.length };
 
   /**
-   * Intents appear once the last column before them is picked: the app (user-first) or the
-   * user (app-first). Both ask for the same thing.
+   * Intents appear once a user and an agent are picked. User-first, that's as soon as the agent
+   * is picked (a peer or an app then narrows them), so intents that never reached an app still
+   * show; app-first, the user is the last column before them. Both ask for the same thing.
    */
-  const showIntents = userMode ? !!pickedApp : !!pickedUser;
+  const showIntents = !!pickedUser && !!pickedAgent;
   const intents = useObsQuery(
-    showIntents && `intents:${pickedUser}:${pickedAgent}:${pickedPeer ?? ""}:${pickedApp}`,
-    () => fetchObsIntents(REST, pickedUser!, pickedAgent!, { peerDID: pickedPeer ?? undefined, appDID: pickedApp! }),
+    showIntents && `intents:${pickedUser}:${pickedAgent}:${pickedPeer ?? ""}:${pickedApp ?? ""}`,
+    () => fetchObsIntents(REST, pickedUser!, pickedAgent!, { peerDID: pickedPeer ?? undefined, appDID: pickedApp ?? undefined }),
   );
   // The server reports an intent blocked on an agent → agent or executor hop as "allowed" with
   // no flags, so check the ones that look clean against /intent-info and count their threat hops.
@@ -304,14 +305,17 @@ export function InteractionPlane() {
 
   const model = useMemo(() => {
     if (!graph.data) return null;
-    const picks = intents.data && showIntents && pickedUser && pickedAgent && pickedApp ? { userDID: pickedUser, agentDID: pickedAgent, appDID: pickedApp } : null;
+    const picks =
+      intents.data && showIntents && pickedUser && pickedAgent
+        ? { userDID: pickedUser, agentDID: pickedAgent, peerDID: pickedPeer, list: intentsList }
+        : null;
     if (!userMode) {
       return buildAppPlaneModel({
         graph: graph.data,
         users,
         appFlow: appFlow.data ? { base: appFlow.data, narrowed: pickedPeer ? appPeerFlowData : null } : null,
         agentUsers: pickedPeer ? null : appAgentUsers,
-        intents: picks ? { ...picks, peerDID: pickedPeer, list: intentsList } : null,
+        intents: picks && pickedApp ? { ...picks, appDID: pickedApp } : null,
       });
     }
     return buildPlaneModel({
@@ -319,7 +323,7 @@ export function InteractionPlane() {
       users,
       userFlow: userFlow.data,
       agentFlow: agentFlow.data ? { base: agentFlow.data, narrowed: pickedPeer ? peerFlow.data : null } : null,
-      intents: picks ? { ...picks, peerDID: pickedPeer, list: intentsList } : null,
+      intents: picks ? { ...picks, appDID: pickedApp } : null,
     });
   }, [
     graph.data,
@@ -409,9 +413,10 @@ export function InteractionPlane() {
   }, [filtered, chain, showIntents, ORDER]);
 
   // With nothing picked every layer shows; a chain reveals one layer past its deepest pick,
-  // except that picking the first column + agent reveals the peers and the column after them together.
+  // except that picking the first column + agent reveals the peers and the column after them
+  // together, and once intents show every layer does.
   const revealTo =
-    !hasChain
+    !hasChain || showIntents
       ? ORDER.length - 1
       : Math.max(depth + 1, (userMode ? pickedUser : pickedApp) && pickedAgent ? 3 : 0);
   const revealed = (id: string) => ORDER.indexOf(columnOf(id)) <= revealTo;
@@ -663,7 +668,7 @@ export function InteractionPlane() {
       case "p":
         return "What was accessed";
       case "i":
-        return userMode ? "Shown for the picked app" : "Shown for the picked user";
+        return userMode ? "Shown for the picked agent" : "Shown for the picked user";
     }
   };
 
@@ -966,10 +971,8 @@ export function InteractionPlane() {
                 <div className="ip-intent-gate-body">
                   {userMode
                     ? !chain.u
-                      ? "Pick a user, then an agent, then an app."
-                      : !chain.a
-                        ? "Now pick one of the highlighted agents."
-                        : "Pick an app to see the intents that involved it."
+                      ? "Pick a user, then an agent."
+                      : "Now pick one of the highlighted agents."
                     : !chain.p
                       ? "Pick an app, then an agent and a user (a peer agent is optional)."
                       : !chain.a

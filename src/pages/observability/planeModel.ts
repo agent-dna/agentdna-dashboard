@@ -301,8 +301,8 @@ interface BuildInput {
    * with the picked peer, which narrows the apps to the intents the two shared.
    */
   agentFlow: { base: ObsAgentFlow; narrowed: ObsAgentFlow | null } | null;
-  /** Intents for the picked user + agent (+ peer) + app, once loaded. */
-  intents: { userDID: string; agentDID: string; peerDID: string | null; appDID: string; list: ObsIntent[] } | null;
+  /** Intents for the picked user + agent (+ peer, + app), once loaded. */
+  intents: { userDID: string; agentDID: string; peerDID: string | null; appDID: string | null; list: ObsIntent[] } | null;
 }
 
 /** User-first plane: User → Agent → Peer agents → App → Intent. */
@@ -432,28 +432,26 @@ export function buildPlaneModel({ graph, users, userFlow, agentFlow, intents }: 
     }
   }
 
-  /* ---------- Picked user + agent (+ peer) + app: intents ---------- */
+  /* ---------- Picked user + agent (+ peer, + app): intents ---------- */
   if (intents) {
     const u = nodeId("u", intents.userDID);
     const a = nodeId("a", intents.agentDID);
     const r = intents.peerDID ? nodeId("r", intents.peerDID) : "";
-    const picked = nodeId("p", intents.appDID);
+    const picked = intents.appDID ? nodeId("p", intents.appDID) : "";
     intents.list.forEach((it, k) => {
       const { id } = addNode(intentNode(it, k));
       // Every app the intent reached feeds into it, so agents that went to different apps
       // meet again at the intent they share.
-      const appIds = [...new Set([intents.appDID, ...it.appDIDs])].map((d) => nodeId("p", d)).filter((p) => nodes[p]);
+      const appIds = [...new Set([...(intents.appDID ? [intents.appDID] : []), ...it.appDIDs])]
+        .map((d) => nodeId("p", d))
+        .filter((p) => nodes[p]);
+      const intentEdge = (from: string, n: number) =>
+        addEdge({ id: `${from}>${id}`, from, to: id, n, st: intentStatus(it), lastAt: it.lastAt, pol: it.policy ?? undefined });
       const es = appIds.map((p) =>
-        addEdge({
-          id: `${p}>${id}`,
-          from: p,
-          to: id,
-          n: it.appCalls?.filter((c) => nodeId("p", c.appDID) === p).reduce((s, c) => s + c.count, 0) || it.interactionsCount,
-          st: intentStatus(it),
-          lastAt: it.lastAt,
-          pol: it.policy ?? undefined,
-        }),
+        intentEdge(p, it.appCalls?.filter((c) => nodeId("p", c.appDID) === p).reduce((s, c) => s + c.count, 0) || it.interactionsCount),
       );
+      // An intent that reached no app takes its line straight from the agent it was picked through.
+      if (es.length === 0) es.push(intentEdge(r || a, it.interactionsCount));
       // Light the picked agent's and peer's lines into the intent's other apps too.
       const callers = appIds.flatMap((p) => [edges.get(`${a}>${p}`), r ? edges.get(`${r}>${p}`) : undefined]);
       // Keep the path the intent was picked through (user → agent → peer) lit as well.
