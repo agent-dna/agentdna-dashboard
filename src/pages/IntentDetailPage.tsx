@@ -24,9 +24,10 @@ import { exportIntentPdf } from "../lib/exportIntentPdf";
 import { intentTrustStatus, invalidateIntentInfo, updateIntentStatus, type IntentThreat, type TrustStatus, type WarningCount } from "../data/api";
 import { IntentIdChip } from "../context/IntentNumbersContext";
 import { branchName, compareInteractionIds, parseInteractionId } from "../lib/interactionBranch";
-import { credentialPath, resourceLabel, resourcePath } from "../lib/resource";
-import { CREDENTIAL_WARNING_CODES, NEW_HOST_WARNING_CODE, credentialsForWarning, intentCredentials, untrustedResources } from "../lib/intentResources";
-import type { IntentParticipant, Tool, IntentReviewStatus } from "../types";
+import { CREDENTIAL_WARNING_CODES, hopWarnings, intentCredentials } from "../lib/intentResources";
+import { parseDestination } from "../lib/destination";
+import { NO_AUTH_WARNING, isNoAuth, isWeakAuth } from "./observability/EvidenceTable";
+import type { IntentParticipant, Interaction, Tool, IntentReviewStatus } from "../types";
 
 type Tab = "evidence" | /* "credentials" | */ "resources" | "participants";
 
@@ -428,53 +429,7 @@ export function IntentDetailPage() {
               </span>
             </button>
             {warningsOpen && (
-              <ul id="intent-warnings" className="it-warnings-list">
-                {warnings.map((w) => (
-                  <li key={w.code} className="it-warning">
-                    <div className="it-warning-top">
-                      <span className="it-warning-title">{w.title}</span>
-                      <span className="it-threat-code">code {w.code}</span>
-                    </div>
-                    {/* 5101: the destinations in this intent that are not trusted. */}
-                    {w.code === NEW_HOST_WARNING_CODE && (
-                      <ul className="it-warning-refs">
-                        {untrustedResources(destinations).map((r) => {
-                          const { title } = resourceLabel(r.url, r.name);
-                          return (
-                            <li key={r.resourceID}>
-                              <button type="button" className="it-warning-ref" onClick={() => navigate(resourcePath(r.resourceID))} title={r.url}>
-                                <Icon name="globe" size={12} />
-                                <span className="t">{title}</span>
-                                <span className="s">{r.url}</span>
-                              </button>
-                              <TrustStatusChip value={r.trustStatus} />
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                    {/* 5105 / 5107 / 5108: the credentials on the hops that raised it. */}
-                    {CREDENTIAL_WARNING_CODES.has(w.code) && (
-                      <ul className="it-warning-refs">
-                        {(allInteractionsLoading && credentials.length === 0
-                          ? []
-                          : credentialsForWarning(credentials, w.code)
-                        ).map((c) => (
-                          <li key={c.credentialID}>
-                            <button type="button" className="it-warning-ref" onClick={() => navigate(credentialPath(c.credentialID))} title={c.credentialID}>
-                              <Icon name="key" size={12} />
-                              <span className="t">{c.credentialID.length > 22 ? `${c.credentialID.slice(0, 10)}…${c.credentialID.slice(-6)}` : c.credentialID}</span>
-                              <span className="s">
-                                {c.destinations.length} destination{c.destinations.length === 1 ? "" : "s"}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <WarningsTable id="intent-warnings" warnings={warnings} interactions={allInteractions} loading={allInteractionsLoading} />
             )}
           </div>
         )}
@@ -561,6 +516,110 @@ function CopyButton({ text }: { text: string }) {
 
 /** One threat in the intent header: what it was, its code, which hop raised it, and the raw message. */
 /** One incident, shown in full: the list it sits in is itself the collapsed view. */
+/**
+ * Where a hop's warning actually went, as short names (a URL's host, a known service's name, a
+ * DID's name). Read from the auth checks behind the warning: those with no or weak auth for 5104,
+ * those carrying a credential for the credential warnings, else every check. The receiver's onward
+ * calls (where the request really ended up) win over the hop itself; a check on the hop itself, or
+ * no check at all, means the hop's receiver.
+ */
+function warningDestinations(ix: Interaction, code: number, nameOf: (did: string) => string, receiver: string): string[] {
+  const checks = ix.authEvidence ?? [];
+  const isOnward = (e: { source: string }) => (e.source || "").toLowerCase() === "server_out";
+  const behind =
+    code === NO_AUTH_WARNING.code
+      ? checks.filter((e) => isNoAuth(e) || isWeakAuth(e))
+      : CREDENTIAL_WARNING_CODES.has(code)
+        ? checks.filter((e) => !!e.credentialID)
+        : checks;
+  const label = (raw: string) => {
+    if (raw.toLowerCase().startsWith("bafy")) return nameOf(raw);
+    const d = parseDestination(raw);
+    return d.entity === "web" ? d.host || raw : d.name;
+  };
+  const onward = [
+    ...new Set(behind.filter(isOnward).map((e) => (e.destination || "").trim()).filter(Boolean).map(label)),
+  ];
+  return onward.length ? onward : [receiver];
+}
+
+/**
+ * The opened warnings box: one row per warning on each hop, in the intent's order, each hop opening
+ * in the drawer. "From → To" is the agent that sent the hop and where the warning actually went.
+ * When the hops don't carry their own warnings, one row per warning code instead.
+ */
+function WarningsTable({
+  id,
+  warnings,
+  interactions,
+  loading,
+}: {
+  id: string;
+  warnings: WarningCount[];
+  interactions: Interaction[];
+  loading: boolean;
+}) {
+  const resolve = useResolveName();
+  const { openDrawer } = useDrawer();
+  const rows = hopWarnings(interactions);
+  if (rows.length === 0 && loading) {
+    return (
+      <div id={id} className="it-warnings-body">
+        <div className="it-threats-note">Loading warnings…</div>
+      </div>
+    );
+  }
+  const title = (w: { code: number; title: string }) => (
+    <span className="it-warning-title" title={`code ${w.code}`}>
+      {w.title}
+    </span>
+  );
+  return (
+    <div id={id} className="it-warnings-body">
+      <div className="it-warnings-tablewrap">
+        <table className="it-warnings-table">
+          <thead>
+            <tr>
+              <th style={{ width: "20%" }}>Interaction No.</th>
+              <th style={{ width: "40%" }}>From → To</th>
+              <th>Warning</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length > 0
+              ? rows.map(({ ix, warning }) => {
+                  const pos = parseInteractionId(ix.id);
+                  const nameOf = (did: string) => resolve(did).name;
+                  const dests = warningDestinations(ix, warning.code, nameOf, resolve(ix.target.id, ix.target.name).name);
+                  return (
+                    <tr key={`${ix.id}:${warning.code}`}>
+                      <td>
+                        <button type="button" className="it-warnings-hop" onClick={() => openDrawer("interaction", ix)} title={ix.id}>
+                          {pos ? `#${pos.label}` : "Interaction"}
+                        </button>
+                      </td>
+                      <td title={dests.length > 1 ? dests.join(", ") : undefined}>
+                        {resolve(ix.initiator.id, ix.initiator.name).name} → {dests[0]}
+                        {dests.length > 1 && <span className="it-warnings-more"> +{dests.length - 1}</span>}
+                      </td>
+                      <td>{title(warning)}</td>
+                    </tr>
+                  );
+                })
+              : warnings.map((w) => (
+                  <tr key={w.code}>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>{title(w)}</td>
+                  </tr>
+                ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function ThreatRow({ t }: { t: IntentThreat }) {
   const d = t.detail;
   const message = d?.message || "";

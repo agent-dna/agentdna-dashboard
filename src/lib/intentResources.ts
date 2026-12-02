@@ -1,5 +1,6 @@
 import type { Interaction } from "../types";
 import type { IntentResource } from "../data/api";
+import { compareInteractionIds } from "./interactionBranch";
 
 /** A credential an intent's hops presented, with where it went. Built from the hops' auth checks. */
 export interface IntentCredential {
@@ -50,3 +51,9 @@ export const untrustedResources = (resources: IntentResource[]) => resources.fil
 /** The credentials behind a credential warning: those on hops that carry the code. */
 export const credentialsForWarning = (credentials: IntentCredential[], code: number) =>
   credentials.filter((c) => c.warningCodes.has(code));
+
+/** One row per warning on each hop (from the hop's own `warnings`), in the intent's tree order. */
+export const hopWarnings = (interactions: Interaction[]) =>
+  [...interactions]
+    .sort((a, b) => compareInteractionIds(a.id, b.id))
+    .flatMap((ix) => [...(ix.warnings ?? [])].sort((a, b) => a.code - b.code).map((warning) => ({ ix, warning })));
