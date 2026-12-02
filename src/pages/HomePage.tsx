@@ -1028,8 +1028,8 @@ export function HomePage() {
             <InteractionsChart labels={labels} safe={data.safe} threats={data.threats} loading={seriesState.loading} />
           ) : (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "26px 1fr 80px 90px 24px", padding: "10px 20px 5px", borderBottom: "1px solid var(--line)", marginTop: 8 }}>
-                {["#", "INCIDENT", "SEVERITY", "OCCURRENCES", ""].map((h, i) => (
+              <div style={{ display: "grid", gridTemplateColumns: "26px 1fr 80px 90px", padding: "10px 20px 5px", borderBottom: "1px solid var(--line)", marginTop: 8 }}>
+                {["#", "INCIDENT", "SEVERITY", "OCCURRENCES"].map((h, i) => (
                   <div key={h} style={{ fontSize: 9.5, fontWeight: 840, letterSpacing: "0.07em", color: "var(--fg-muted)", textTransform: "uppercase" as const, textAlign: (i > 1 ? "right" : "left") as "right" | "left" }}>{h}</div>
                 ))}
               </div>
@@ -1044,28 +1044,12 @@ export function HomePage() {
                 return (
                   <div
                     key={t.threatCode}
-                    onClick={() => {
-                      setBottomTab("threats");
-                    }}
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "26px 1fr 80px 90px 24px",
+                      gridTemplateColumns: "26px 1fr 80px 90px",
                       alignItems: "center",
                       padding: "10px 20px",
                       borderBottom: "1px solid var(--line)",
-                      background: "transparent",
-                      cursor: "pointer",
-                      transition: "background 120ms",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.background = "var(--bg-2)";
-                      const arrow = e.currentTarget.querySelector(".arrow-icon") as HTMLElement;
-                      if (arrow) arrow.style.transform = "rotate(-45deg)";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.background = "transparent";
-                      const arrow = e.currentTarget.querySelector(".arrow-icon") as HTMLElement;
-                      if (arrow) arrow.style.transform = "rotate(0deg)";
                     }}
                   >
                     <div
@@ -1090,11 +1074,6 @@ export function HomePage() {
                     </div>
                     <div style={{ textAlign: "right", fontFamily: "var(--font-mono)", fontSize: 12.5, fontWeight: 840, color: "var(--fg)", fontVariantNumeric: "tabular-nums" }}>
                       {t.count.toLocaleString()}
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
-                      <div className="arrow-icon" style={{ transition: "transform 200ms ease", display: "flex" }}>
-                        <Icon name="arrowRight" size={14} style={{ color: "var(--fg-muted)" }} />
-                      </div>
                     </div>
                   </div>
                 );
