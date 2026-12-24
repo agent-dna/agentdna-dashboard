@@ -1,0 +1,12 @@
+/* AgentDNA · Users page (usr-). Header, summary, table and panel come from the shared parts. */
+.usr-main .fa-who .ag-av { width: 24px; height: 24px; font-size: 11px; } .usr-main .fa-who b .ii { flex: none; margin-left: 4px; } .usr-main .fa-who b .tag { margin-left: 6px; }
+/* One thin line per user, grouped by team */
+.fr > .usr-t { grid-column: 1 / -1; } .usr-k { width: 2px; height: 10px; border-radius: 1px; background: #8e9099; } .usr-k.hi { background: var(--risk-c); }
+.usr-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3) var(--s6); margin-top: var(--s3); }
+.usr-g > div { min-width: 0; } .usr-g button { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); width: 100%; height: 24px; padding: 0; font-size: 13px; white-space: nowrap; } .usr-g button b { font-weight: 500; } .usr-g button span { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; } .usr-g button span b { color: var(--text); } .usr-g button:hover > b { text-decoration: underline; } .usr-g button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
+.usr-l { display: flex; align-items: flex-end; height: 44px; border-bottom: 1px solid #e4e4e8; } .usr-l i { display: flex; align-items: flex-end; flex: 0 1 5px; height: 100%; cursor: pointer; } .usr-l s { width: 2px; border-radius: 1px 1px 0 0; background: #8e9099; } .usr-l i.hi s { background: var(--risk-c); } .usr-l i.no s { background: #d5d6dc; } .usr-l:hover s { opacity: .4; } .usr-l i:hover s { width: 3px; opacity: 1; }
+/* Incidents by agent: a wider name column than for apps */
+.fp-ia.wide p, .fp-ia.wide button { grid-template-columns: 176px minmax(0, 1fr) 60px repeat(4, 48px); } .fp-ia.wide .nm svg.i { flex: none; width: 16px; height: 16px; color: var(--text-2); }
+.ag-main .usr-a { padding: 0; } .usr-m { display: flex; align-items: center; gap: 4px; align-self: flex-start; height: 32px; margin: 0 20px 12px; padding: 0; font-size: 13px; color: var(--text-2); } .usr-m svg.i { width: 14px; height: 14px; } .usr-m:hover { color: var(--text); }
+.usr-id { padding: 0; font: inherit; color: inherit; } .usr-id:hover { color: var(--text); text-decoration: underline; }
+@media (max-height: 820px) { .usr-l { height: 36px; } .usr-g { row-gap: var(--s2); margin-top: var(--s2); } }

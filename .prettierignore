@@ -1,0 +1,17 @@
+.next
+out
+build
+coverage
+node_modules
+pnpm-lock.yaml
+next-env.d.ts
+playwright-report
+test-results
+AGENTS.md
+
+# Design source files, kept byte-for-byte
+src/styles/prototype
+public/prototype
+
+# Sample data exported from the design
+src/lib/sample/data

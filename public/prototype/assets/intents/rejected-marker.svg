@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Rejected marker" clip-path="url(#clip0_0_4)">
+<path id="Vector" d="M10 19C14.9706 19 19 14.9706 19 10C19 5.02944 14.9706 1 10 1C5.02944 1 1 5.02944 1 10C1 14.9706 5.02944 19 10 19Z" fill="white" stroke-width="1.5" stroke="#D62000"/>
+<g id="Vector_2">
+<path d="M6.5 6.5L13.5 13.5ZM13.5 6.5L6.5 13.5Z" fill="black"/>
+<path d="M6.5 6.5L13.5 13.5M13.5 6.5L6.5 13.5" stroke-width="1.8" stroke-linecap="round" stroke="#D62000"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_4">
+<rect width="20" height="20" fill="white"/>
+</clipPath>
+</defs>
+</svg>

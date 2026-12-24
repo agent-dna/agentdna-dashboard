@@ -1,73 +1,67 @@
-import type { Interaction } from "../types";
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
-export function timeAgo(mins: number): string {
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${Math.floor(mins)}m ago`;
-  const h = mins / 60;
-  if (h < 24) return `${Math.floor(h)}h ago`;
-  const d = h / 24;
-  if (d < 30) return `${Math.floor(d)}d ago`;
-  return `${Math.floor(d / 30)}mo ago`;
+/** "5 min ago", "18 h ago", "3 d ago". `now` is passed in so server and browser render the same text. */
+export function formatTimeAgo(iso: string, now: number) {
+  const elapsed = now - Date.parse(iso);
+  if (elapsed < MINUTE) return "Just now";
+  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`;
+  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)} h ago`;
+  return `${Math.floor(elapsed / DAY)} d ago`;
 }
 
-/** Same as timeAgo, but spelled out — "2 hours ago" instead of "2h ago". */
-export function timeAgoLong(mins: number): string {
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
-  if (mins < 1) return "just now";
-  if (mins < 60) return plural(Math.floor(mins), "minute");
-  const h = mins / 60;
-  if (h < 24) return plural(Math.floor(h), "hour");
-  const d = h / 24;
-  if (d < 30) return plural(Math.floor(d), "day");
-  return plural(Math.floor(d / 30), "month");
-}
+/** "Dec 15", "11:26" and "11:26:04", in the given time zone (the viewer's own when left out). */
+export function formatDateParts(iso: string, timeZone?: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).formatToParts(new Date(iso));
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
 
-export function fmtRuntime(ms: number): string {
-  if (ms < 1000) return `${ms}ms`;
-  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  return `${m}m ${s}s`;
-}
-
-/** Uppercases just the first character — leaves the rest of the string untouched. */
-export function capitalizeFirst(s: string): string {
-  return s.length > 0 ? s[0].toUpperCase() + s.slice(1) : s;
-}
-
-/** Fallback for a threat/error title that came back empty from the backend. */
-export function titleOrUnknown(title: string | undefined | null): string {
-  return title && title.trim() ? title : "Unknown Error";
-}
-
-export function initials(name: string): string {
-  return name
-    .split(/[\s.]/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0].toUpperCase())
-    .join("");
-}
-
-/**
- * Canonical shape of an interaction's "Raw data" JSON — used by the drawer's
- * Raw data panel and the Flow page's trace inspector so they never drift
- * apart and always show identical data for the same interaction.
- */
-export function interactionRawData(i: Interaction): unknown {
-  // The agent's own envelope when the source sent it (/intent-info); else the mapped record.
-  if (i.raw !== undefined) return i.raw;
+  const clock = `${get("hour")}:${get("minute")}`;
   return {
-    id: i.id,
-    blockType: i.blockType,
-    threat: i.threat,
-    threatID: i.threatID,
-    message: i.message,
-    created: i.created,
-    runtime: i.runtime,
-    targetType: i.targetType,
-    initiator: { id: i.initiator.id, name: i.initiator.name },
-    target: { id: i.target.id, name: i.target.name },
-    intent: { id: i.intent?.id, name: i.intent?.name },
+    date: `${get("month")} ${get("day")}`,
+    clock,
+    clockWithSeconds: `${clock}:${get("second")}`,
   };
 }
+
+/** Shortens long IDs: "bafybmid3d…ilycga". */
+export function shortenId(id: string) {
+  return id.length > 20 ? `${id.slice(0, 10)}…${id.slice(-6)}` : id;
+}
+
+/** "1,284" */
+export const formatNumber = (value: number) => Math.round(value).toLocaleString("en-US");
+
+/** "1 user", "20 users" */
+export const formatCount = (value: number, one: string, many = `${one}s`) =>
+  `${formatNumber(value)} ${value === 1 ? one : many}`;
+
+/** `part` as a percentage of `whole`; 0 when there is nothing to divide by. */
+export const percentOf = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0);
+
+/** "5 min ago", "3 h ago", "2 d ago", "1 mo ago" from a number of minutes. */
+export function formatMinutesAgo(minutes: number) {
+  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} min ago`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} h ago`;
+  if (minutes < 43_200) return `${Math.round(minutes / 1440)} d ago`;
+  return `${Math.round(minutes / 43_200)} mo ago`;
+}
+
+/** "Maya Singh" → "MS", "maya@example.com" → "M" */
+export const initialsOf = (name: string) =>
+  name
+    .split("@")[0]!
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word[0]!.toUpperCase())
+    .filter((_, index, all) => index === 0 || index === all.length - 1)
+    .join("");

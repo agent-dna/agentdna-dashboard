@@ -1,379 +1,227 @@
-# AgentDNA Dashboard Portal
+# AgentDNA — Frontend
 
-The AgentDNA Dashboard Portal is a web-based monitoring and analytics interface for visualizing,
-inspecting, and understanding the behavior of autonomous agents.
+Next.js 16 (App Router, Turbopack, Cache Components) · React 19 · TypeScript (strict) · Tailwind CSS 4
 
-It gives an organization visibility into:
+## Requirements
 
-- **Agents & Apps (tools)** deployed in the org — reliability score, interaction volume, threats, policy history
-- **Intents** — a user-initiated task and the full multi-agent chain it triggers
-- **Interactions** — every individual agent→agent / agent→tool call in the ledger
-- **Flow** — an animated, replayable graph of how an intent traveled through the agent network
-- **Requests** — agent-deployment and agent-access approval workflows
-- **Users** — org members, their activity, and the agents they can reach
+- Node.js `>= 22.12` (see `.nvmrc`; run `nvm use`)
+- pnpm `10` (`corepack enable` picks up the pinned version from `package.json`)
 
-The dashboard is a pure client-side SPA. It holds no database of its own — every screen is a view over
-two backend services (the **dashboard middleware** and the **agent-admin** service).
+## Getting started
 
----
-
-## Table of contents
-
-- [Tech stack](#tech-stack)
-- [Architecture](#architecture)
-- [Project structure](#project-structure)
-- [Routes & pages](#routes--pages)
-- [Data layer](#data-layer)
-- [API surface](#api-surface)
-- [Authentication](#authentication)
-- [Local development](#local-development)
-- [Environment variables](#environment-variables)
-- [Docker](#docker)
-
----
-
-## Tech stack
-
-| Concern | Choice |
-|---|---|
-| Framework | React 19 + TypeScript 5.9 |
-| Build tool | Vite 7 |
-| Routing | react-router-dom 7 (`BrowserRouter`) |
-| Styling | Tailwind CSS 4 (`@tailwindcss/vite`) + hand-written CSS variables in `src/index.css` |
-| Charts | Recharts 3 |
-| Animation | Framer Motion 12 |
-| Icons | lucide-react |
-| PDF export | jsPDF |
-| Server (prod) | nginx (static, SPA fallback) |
-| State | React Context + local hooks — **no** Redux/Zustand/React Query |
-
----
-
-## Architecture
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                     Browser (SPA, nginx)                     │
-│                                                              │
-│  main.tsx → Providers → <Routes>                             │
-│    AuthProvider → DirectoryProvider → IntentNumbersProvider   │
-│      → TweaksProvider → DrawerProvider                        │
-│                                                              │
-│  Pages (src/pages)                                           │
-│      │ call                                                  │
-│      ▼                                                       │
-│  Hooks (src/data/hooks.ts)   ← useAsync wrapper              │
-│      │ call                                                  │
-│      ▼                                                       │
-│  Data layer (src/data/api.ts + src/api/*.ts)                 │
-│      │  maps wire shapes → src/types.ts domain types         │
-│      ▼                                                       │
-│  HTTP client (src/api/client.ts)                             │
-│      • injects Bearer JWT                                    │
-│      • unwraps { status, data, message }                     │
-│      • 401 handling, logging                                 │
-└───────────────┬──────────────────────────┬───────────────────┘
-                │                          │
-   VITE_API_BASE_URL          VITE_ADMIN_API_BASE_URL
-                │                          │
-                ▼                          ▼
-    Dashboard middleware API        Agent-admin API
-    (/dashboard/v1/…)               (/agent-admin/v1/…)
+```bash
+pnpm install
+cp .env.example .env.local
+pnpm dev
 ```
 
-**Layering rules**
+Open http://localhost:3000.
 
-1. Pages never call `fetch` and never construct URLs — they call hooks or data-layer functions.
-2. `src/data/api.ts` owns every *wire → domain* mapping (`ApiAgent → Agent`, ISO date → "minutes ago", etc.).
-   Backend field renames should only ever need a change in this file.
-3. `src/api/client.ts` is the only place that knows about the base URL, the token, and the
-   `{ status, data, message }` envelope.
+## Scripts
 
----
+| Script               | What it does                                                   |
+| -------------------- | -------------------------------------------------------------- |
+| `pnpm dev`           | Dev server (Turbopack)                                         |
+| `pnpm build`         | Production build (`output: "standalone"`)                      |
+| `pnpm start`         | Run the standalone production server (run `pnpm build` first)  |
+| `pnpm lint`          | ESLint, zero warnings allowed                                  |
+| `pnpm typecheck`     | Generate route types, then `tsc --noEmit`                      |
+| `pnpm format`        | Prettier (with Tailwind class sorting)                         |
+| `pnpm test`          | Unit/component tests (Vitest + Testing Library)                |
+| `pnpm test:coverage` | Unit tests with coverage report in `coverage/`                 |
+| `pnpm test:e2e`      | Playwright E2E against a production build                      |
+| `pnpm validate`      | lint + typecheck + format check + unit tests (run before a PR) |
+
+First E2E run only: `pnpm exec playwright install chromium`.
+
+## How the app works now
+
+Every screen of the design is a React page under [`src/app/(app)`](<src/app/(app)>). Signed-out visitors go to
+`/login` ([`src/proxy.ts`](src/proxy.ts)).
+
+All pages show data from the dashboard API: see [How a page gets its data](#how-a-page-gets-its-data). Parts of the
+design the API has no data for are left out and listed in [`docs/api-requests.md`](docs/api-requests.md).
+
+The earlier HTML prototype is still there, in [`public/prototype`](public/prototype):
+
+- `/prototype-live` shows it with the signed-in person's real intents ([`public/live-data.js`](public/live-data.js)
+  and [`public/live-intent.js`](public/live-intent.js), marked `LIVE DATA` in its `intents.js`).
+- `/prototype/index.html` shows it with sample data.
+
+Nothing in the React pages depends on it, except that `/api/intents` and `/api/intent-info` exist for its two scripts.
 
 ## Project structure
 
 ```
 src/
-├── main.tsx                 Route table + provider tree
-├── App.tsx                  Authenticated shell: sidebar, topbar, global search, drawer
-├── types.ts                 Domain types (Agent, Tool, Intent, Interaction, …)
-├── index.css                Design tokens + all component CSS
-│
-├── api/                     Thin per-domain HTTP wrappers
-│   ├── client.ts            apiRequest / apiUpload, token store, ApiError
-│   ├── auth.ts              login, admin login, register, OTP, password reset
-│   ├── profile.ts           user/admin profile, update profile, change password
-│   ├── users.ts             org users list, create user, access grant/revoke
-│   ├── requests.ts          agent-creation + agent-access request workflows
-│   ├── policy.ts            agent/user policy upload, history, single update
-│   └── keys.ts              API key generate/revoke, token usage
-│
-├── data/
-│   ├── api.ts               Domain data layer + wire→domain mappers
-│   └── hooks.ts             useAsync-based hooks consumed by pages
-│
-├── context/
-│   ├── AuthContext.tsx      Session, JWT decode/expiry, login/register/logout
-│   ├── DirectoryContext.tsx DID → { name, kind } lookup (agents + tools + users)
-│   ├── IntentNumbersContext.tsx  Stable "Intent #N" numbering
-│   ├── DrawerContext.tsx    Global right-hand detail drawer
-│   └── TweaksContext.tsx    UI prefs (density, sidebar, chart style, font)
-│
-├── components/              DataTable, LedgerTable, Chart, MetricTile, Pagination,
-│                            Drawer, Modal, Tabs, SearchDropdown, TraceInspector, …
-│   ├── drawer/              Drawer bodies: EntityDetail, InteractionDetail, IntentDetail
-│   └── forms/               Modals: AgentRequestModal, AddUserModal, DeployAgentModal,
-│                            EditAgentPolicyModal, ViewPolicyModal, AccessRequestModal,
-│                            UserAccessDrawer, PolicyFilePicker
-│
-├── lib/
-│   ├── exportAgentPdf.ts    Agent report → PDF
-│   ├── exportIntentPdf.ts   Intent report → PDF
-│   ├── exportListPdf.ts     Agents/Apps list → PDF
-│   └── format.ts            timeAgo, fmtRuntime, initials
-│
-└── pages/
-    ├── LockedPage.tsx       Public landing + sign-in / register / forgot-password
-    ├── LoginPage.tsx        Standalone login screen
-    ├── HomePage.tsx         Dashboard overview
-    ├── IntentsPage.tsx      Intent list
-    ├── IntentDetailPage.tsx Intent detail
-    ├── AgentsToolsPage.tsx  Agents & Apps list
-    ├── AgentDetailPage.tsx  Agent detail
-    ├── ToolDetailPage.tsx   App/tool detail
-    ├── UserDetailPage.tsx   User detail
-    ├── RequestsPage.tsx     Requests + Users tabs
-    ├── ProfilePage.tsx      Profile, API key, token usage, password
-    ├── requests/UsersTab.tsx
-    └── flow/                FlowPage, FlowCanvas, flowData (graph builders)
+  app/                 Routes (App Router)
+    (app)/             Pages with the sidebar, one folder per screen
+    api/intents/       Intents for `public/live-data.js`
+    api/intent-info/   One intent for `public/live-intent.js`
+    api/health/        Liveness probe used by Docker / load balancers
+    error.tsx          Route-level error boundary
+    global-error.tsx   Root-layout error boundary
+    not-found.tsx      404 page
+    robots.ts          /robots.txt
+    sitemap.ts         /sitemap.xml
+  components/ui/       Primitives that output `styles.css` classes (`.btn`, `.seg`, `.pill` …) and `Icon`
+  components/ix/       Intents list widgets that output `intents.css` classes (`ix-btn`, `ix-card`, `ix-tbl`, `nx-chip` …)
+  components/layout/   App frame: `AppShell`, `Sidebar`, `Main`, `TopBar`, `PageContent`
+  components/ix/grid/  `DataGrid`: the table with filters, sorting, grouping and columns used by every list
+  components/report/   Parts of report pages: summary cards, trend charts, profile header, intent panel
+  components/overlays/ Menus, side panel, dialogs, toasts, tooltips
+  components/workspace/ Search (⌘K) and account menus
+  config/navigation.tsx Sidebar items
+  config/site.ts       Site-wide constants (name, URL, description)
+  lib/api/             Dashboard API: one file per resource, with its response schema
+  lib/intent-page/     Turns an intent's interactions into what its page shows
+  lib/                 Framework-agnostic helpers (e.g. `cn`)
+  env.ts               Validated environment variables
+e2e/                   Playwright tests
 ```
 
----
+Unit tests live next to the code they test as `*.test.ts(x)`.
 
-## Routes & pages
+## Building a page
 
-| Path | Page | Auth | What it shows |
-|---|---|---|---|
-| `/` | `LockedPage` | public | Landing + auth (sign-in, register, OTP, forgot password), public global stats |
-| `/login` | `LoginPage` | public | Standalone sign-in |
-| `/dashboard` | `HomePage` | ✅ | KPI tiles, 30-day interaction volume chart, top agents/apps, interactions & threats ledger, CSV export |
-| `/intents` | `IntentsPage` | ✅ | Paginated intent list |
-| `/intents/:intentId` | `IntentDetailPage` | ✅ | Intent header + tiles, tabs: **Interactions**, **Agents & Apps**; PDF export |
-| `/agents` | `AgentsToolsPage` | ✅ | Top-agents/top-apps cards + tabbed **Agents** / **Apps** tables; deploy + access request modals |
-| `/agents/:agentId` | `AgentDetailPage` | ✅ | Agent header, policy viewer, tabs: **Interactions**, **Intents**, **Policy History**; PDF export |
-| `/tools/:toolId` | `ToolDetailPage` | ✅ | App/tool stats, tabs: **Interactions**, **Intents** (`:toolId` may be a name or a DID) |
-| `/users/:userId` | `UserDetailPage` | ✅ | User stats, tabs: **Interactions**, **Intents**, **Threats**, **Agents Deployed** |
-| `/graph`, `/graph/:intentId` | `FlowPage` | ✅ | Animated intent flow graph + step rail + `TraceInspector` |
-| `/requests` | `RequestsPage` | ✅ | Tabs: **Creation requests**, **Org access requests**, **My access requests**, **Users** (admin) |
-| `/interactions` | `InteractionsPage` | ✅ | Full paginated interaction ledger |
-| `/profile` | `ProfilePage` | ✅ | Profile, org, API key (mask/reveal/copy), token usage, edit name/email, change password |
-| `*` | → `/dashboard` | ✅ | Fallback redirect |
+1. Create `src/app/(app)/<name>/page.tsx`. It gets the sidebar automatically.
+2. Wrap it in `<Main variant="…">` (the screen's `<main>`: `in` Intents, `ag` Agents, `ask` Ask, none for Home).
+   Start it with `<TopBar title="…" className="…">`; page actions go inside as children. Put the rest in `<PageContent>`.
+3. Add it to [`src/config/navigation.tsx`](src/config/navigation.tsx).
 
-Authenticated routes are nested under `<ProtectedRoute><App /></ProtectedRoute>`; `App` renders the
-sidebar, topbar (breadcrumb + debounced global search), the `<Outlet />`, and the global `Drawer`.
+[`incidents`](<src/app/(app)/incidents>) is a good page to copy: data function, server page, client view with a `DataGrid`.
 
----
+### How a page gets its data
 
-## Data layer
+Each page has one function in [`src/lib/api`](src/lib/api), e.g. [`incidents.ts`](src/lib/api/incidents.ts). It
+combines the API's answers into what the page shows. Pages share these loaders, so their numbers agree:
 
-**`useAsync`** (in `src/data/hooks.ts`) is the single async primitive: it tracks
-`{ data, loading, error, refetch }`, cancels stale responses, and re-runs on dependency change.
-Every `useX` hook is a one-liner on top of it. There is no request cache — remounting a page refetches.
+| File                                                                           | What it loads                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| [`threats.ts`](src/lib/api/threats.ts)                                         | Every incident since a moment, with its intent, severity and check  |
+| [`intents.ts`](src/lib/api/intents.ts)                                         | Every intent since a moment, and single pages for the Intents list  |
+| [`activity.ts`](src/lib/api/activity.ts)                                       | Who called which agent and app in a date range (`/observability-*`) |
+| [`registry.ts`](src/lib/api/registry.ts), [`people.ts`](src/lib/api/people.ts) | Every agent, tool and person                                        |
+| [`account.ts`](src/lib/api/account.ts)                                         | Who is signed in, and whether they are an admin                     |
 
-**Contexts that prefetch on login:**
+The API has few counts per date range, so pages load the lists and count. [`pages.ts`](src/lib/api/pages.ts) follows
+a list's pages until the range starts. It already asks for 100 items per page; most lists still answer 10.
+[`docs/api-requests.md`](docs/api-requests.md) lists what the API would need to make this faster and to bring back
+parts of the design that have no data.
 
-- `DirectoryProvider` walks *every page* of `/agents-list`, `/tools-list`, and `/users-list` once and
-  builds a `Map<DID, { name, kind }>` so tables can render real names instead of raw DIDs.
-- `IntentNumbersProvider` walks every page of `/intent-list` and assigns each intent a stable
-  sequential number (oldest = #1) so the UI can say "Intent #3" instead of showing a hash.
+Changes (approve, revoke, …) are Server Functions in [`actions.ts`](src/lib/api/actions.ts). Client Components run
+them with `useSave()` ([`use-save.ts`](src/components/overlays/use-save.ts)), which shows the result and offers Undo;
+the page then reloads its data.
 
-**Notable derived data:** intent participant counts and agent/tool splits are computed client-side by
-walking every page of that intent's interactions (`fetchIntentParticipants`, `fetchIntent`), because the
-backend does not expose them directly.
+### Working without the backend
 
----
-
-## API surface
-
-All dashboard endpoints are relative to `VITE_API_BASE_URL` and return `{ status, data, message }`,
-which `apiRequest` unwraps to `data`. Admin auth uses `VITE_ADMIN_API_BASE_URL`.
-
-### Auth & account
-
-| Method | Endpoint | Auth | Purpose |
-|---|---|---|---|
-| POST | `/login` | – | User sign-in → token, did, org, api_key, is_admin |
-| POST | `/login` *(admin base)* | – | Admin sign-in → raw JWT string |
-| POST | `/register-user` | – | Self-service user registration (needs OTP) |
-| POST | `/create-admin` | – | Admin registration |
-| POST | `/register-admin` | – | Whitelist the admin DID in the middleware |
-| POST | `/send-otp` | – | Email an OTP before registration |
-| POST | `/forgot-password` | – | Email a password-reset OTP |
-| POST | `/reset-password` | – | Reset password with OTP |
-| GET | `/user-profile` | ✅ | Profile for a normal user |
-| GET | `/admin-profile` | ✅ | Profile + org counters for an admin |
-| PATCH | `/update-profile` | ✅ | Update name / email |
-| POST | `/change-password` | ✅ | Change password |
-| POST | `/generate-api-key`, `/revoke-api-key` | ✅ | API key lifecycle |
-| GET | `/token-usage` | ✅ | Token quota usage |
-
-### Metrics
-
-| Method | Endpoint | Used by |
-|---|---|---|
-| GET | `/global-stats` | Public landing stats (no auth) |
-| GET | `/home-metrics?page=` | Home KPI tiles + agent summary list |
-| GET | `/agents-apps-metrics` | Top agents / top apps cards, avg reliability |
-| GET | `/interactions/series?range=24h\|7d\|30d` | Volume chart (falls back to empty on error) |
-
-### Lists
-
-| Method | Endpoint | Used by |
-|---|---|---|
-| GET | `/agents-list?page=` | Agents table, directory |
-| GET | `/tools-list?page=` | Apps table, directory |
-| GET | `/intent-list?page=` | Intents table, intent numbering |
-| GET | `/interactions-list?page=[&intentID=]` | Interactions ledger, threats, intent interactions |
-| GET | `/users-list?page=` | Users tab, directory |
-| GET | `/search?q=` | Topbar global search (agents / apps / intents) |
-
-### Detail
-
-| Method | Endpoint | Used by |
-|---|---|---|
-| GET | `/agent-info?agentDID=` | Agent detail |
-| GET | `/agent-interactions?agentDID=&page=` | Agent → Interactions tab |
-| GET | `/agent-intents?agentDID=&page=` | Agent → Intents tab |
-| GET | `/tool-info?toolDID=\|name=&interactionsPage=&intentsPage=` | App detail (both tabs in one call) |
-| GET | `/user-info?userID=&interactionsPage=&intentsPage=&threatsPage=&agentsPage=` | User detail (all four tabs in one call) |
-| GET | `/intent-info?intentID=` | Intent header |
-| GET | `/intent-diagram?intentID=` | Flow graph (preferred source — real messages + tree structure) |
-| GET | `/intent-block-data?intent_id=` | Block chain fallback for the trace inspector |
-
-### Policy
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/agent-policy-history?agentDID=` | Policy update history |
-| GET | `/agent-policy-update?agentDID=&updateID=` | Full policy text for one update |
-| GET | `/user-policy?userDID=` | User policy file |
-| POST | `/upload-agent-policy` | multipart `agentDID` + `file` |
-| POST | `/upload-user-policy` | multipart `userDID` + `file` |
-
-### Requests & user administration
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/agents-creation-requests-list?page=` | Admin: all creation requests in the org |
-| GET | `/agents-creation-requests-list-user?page=` | User: own creation requests |
-| POST | `/agents-creation-requests-create` | multipart `agentName`, `agentID?`, `requestInfo?`, `policy` |
-| POST | `/agents-creation-requests-edit` | Edit a pending creation request |
-| POST | `/agent-creation-request-result-submit` | Admin approve / reject |
-| GET | `/agent-access-requests-list-org?page=` | Admin: org access requests |
-| GET | `/agent-access-requests-list-user?page=` | User: own access requests |
-| POST | `/agent-access-request-create` | User asks for access to an agent |
-| POST | `/agent-access-request-submit` | Admin approve / reject |
-| POST | `/create-user` | Admin creates an org user |
-
-> Endpoints marked *proposed* in `src/api/users.ts` (`/user-access-list`,
-> `/admin-grant-agent-access`, `/admin-revoke-agent-access`) are wired in the client but may not
-> exist on every backend build.
-
----
-
-## Authentication
-
-- Two login paths: **user** (`/login` on the dashboard API, returns a full payload) and
-  **admin** (`/login` on the admin API, returns a raw JWT string).
-- The JWT is stored in `localStorage` under `agentdna.token`; the decoded user under `agentdna.user`.
-- `AuthContext` decodes the JWT, treats `exp` as authoritative, and polls every 30s to sign the user
-  out the moment the token expires.
-- `apiRequest` attaches `Authorization: Bearer <token>` and routes 401s through a registered
-  unauthorized handler (opt-in per request via `skipLogoutOn401`).
-- `ProtectedRoute` redirects unauthenticated users to `/` and non-admins away from admin-only routes.
-- Admin-only UI (Requests approvals, Users tab, Add User) is gated on `user.is_admin`.
-
----
-
-## Local development
+[`e2e/mock-api.mjs`](e2e/mock-api.mjs) answers like the API, with made-up data. The Playwright tests use it.
 
 ```bash
-npm install
-npm run dev        # Vite dev server, default port 4009 (override with VITE_PORT)
-npm run build      # tsc -b && vite build → dist/
-npm run preview    # serve the production build locally
-npm run lint       # eslint
+node e2e/mock-api.mjs
+AGENTDNA_API_URL=http://localhost:9099 pnpm dev   # in another terminal; sign in with any details
 ```
 
-Create a `.env` from `.env.sample` before starting:
+`DataTable` takes a list of columns and any row type. Columns contain functions, so define them in a
+Client Component:
 
-```bash
-cp .env.sample .env
+```tsx
+const columns: Column<Agent>[] = [
+  { id: "name", header: "Agent", width: "1fr", cell: (agent) => agent.name },
+];
+
+<DataTable
+  label="Agents"
+  columns={columns}
+  groups={[{ rows: agents }]}
+  getRowKey={(agent) => agent.id}
+  minWidth={720}
+/>;
 ```
 
----
+Add `onColumnReorder` to let people move columns by dragging a header (or Alt + ← →), and `onColumnHide` to let
+them drop a `hideable` column on the bin. Intents remembers both per browser; see
+[`use-table-view.ts`](<src/app/(app)/intents/_components/use-table-view.ts>).
+
+### Styles
+
+The design comes from the HTML prototype. Its stylesheets are in [`src/styles/prototype`](src/styles/prototype),
+**unchanged**: don't edit or reformat them. Components output the prototype's markup and class names, so those
+files style them. They are imported once, in [`src/app/layout.tsx`](src/app/layout.tsx), in the prototype's
+order. [`fonts.css`](src/styles/fonts.css) points the prototype's font names at the `next/font` variables. The
+prototype's images are in [`public/assets`](public/assets).
+
+Component folders are named after the stylesheet family their markup belongs to:
+
+- [`src/components/ui`](src/components/ui): primitives that output `styles.css` classes (`.btn`, `.seg`, `.pop`,
+  `.mi`, `.pill` …): `Button`, `Segmented`, `Pill`, `Avatar`, `EntityChip`, plus `AssetIcon` and `AppLogo` (the
+  prototype's images). `Icon` lives here too, with every prototype inline icon under its prototype name: it
+  outputs `.i` by default; Intents screens pass `family="ix-i"`.
+- [`src/components/ix`](src/components/ix): the Intents list widgets (`Button`, `Card`, `Chip`, `DataTable`, `Tabs`,
+  `SearchInput`, `Badge`, `AppTile`, `Avatar`, `Popover`). They output `intents.css` classes (`ix-btn`, `ix-card`,
+  `ix-tbl`, `nx-chip`, `in-pop ix-pop` …). `grid/` works on every screen.
+- [`src/components/layout`](src/components/layout): the app frame.
+
+## Dashboard API
+
+Data is fetched on the server with `apiGet` ([`src/lib/api/client.ts`](src/lib/api/client.ts)). It checks each
+response against a Zod schema and returns either `{ ok: true, data }` or `{ ok: false, error }`.
+See [`intents.ts`](src/lib/api/intents.ts) for an example.
+
+The API needs a signed-in session. `/login` signs in and keeps the session in an HttpOnly cookie, which `apiGet`
+sends with every request ([`session.ts`](src/lib/api/session.ts)). [`src/proxy.ts`](src/proxy.ts) sends requests
+without the session cookie to `/login` (every page route; not `/login`, `/api`, `/assets`, `/prototype`). It only
+checks that the cookie exists. In Playwright, `signIn(context)` from `e2e/helpers.ts` sets one for the mock API.
+The form itself is temporary: replace `src/app/login` when the real sign-in page is designed.
 
 ## Environment variables
 
-| Variable | Required | Description | Example |
-|---|---|---|---|
-| `VITE_API_BASE_URL` | Yes | Base URL of the dashboard middleware API | `http://your-backend-ip:9000/dashboard/v1/` |
-| `VITE_ADMIN_API_BASE_URL` | Yes | Base URL of the agent-admin API | `http://your-backend-ip:8001/agent-admin/v1` |
-| `VITE_PORT` | No | Dev-server port (default `4009`) | `8989` |
-| `VITE_DEV_TOKEN` | No | Fallback bearer token used when `localStorage` has none — dev only | – |
+All variables are declared and validated with Zod in [`src/env.ts`](src/env.ts). The build fails if they are invalid.
+Always import `env` from `@/env` instead of reading `process.env`.
 
-At runtime the app reads `window.__ENV__.VITE_API_BASE_URL` first and falls back to the build-time
-`import.meta.env` value, which is what makes the Docker image configurable without a rebuild.
+- Server-only vars go in `server` and cannot be read in client components.
+- Browser-exposed vars must start with `NEXT_PUBLIC_`, go in `client`, and be listed in `experimental__runtimeEnv`. They are **inlined at build time**.
+- Add every new variable to `.env.example`.
+- Set `SKIP_ENV_VALIDATION=true` to bypass validation (e.g. building a generic image).
 
----
+## Conventions
 
-## Docker
+- **Commits** follow [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `chore:` …), enforced by commitlint.
+- **Pre-commit**: Husky runs lint-staged (ESLint `--fix` + Prettier on staged files).
+- **Server Components by default**; add `"use client"` only where interactivity is needed.
+- **Caching**: Cache Components is enabled. Data is dynamic by default. Opt into caching with `"use cache"` + `cacheLife`. Wrap request-time data in `<Suspense>`.
+- **Typed routes** are on: `<Link href>` is type-checked against real routes.
+- This Next.js version differs from older docs. Check `node_modules/next/dist/docs/` (see `AGENTS.md`).
 
-All commands run from the **project root** (`agentdna-dashboard/`).
+## Deployment
 
-### Build the image
-
-```bash
-docker build -t agentdna-dashboard -f docker/Dockerfile .
-```
-
-Multi-stage: `node:22-alpine` builds with `npm ci && npx vite build`, then `dist/` is copied into
-`nginx:1.27-alpine` with SPA fallback (`try_files $uri $uri/ /index.html`), gzip, and 1-year
-immutable caching for hashed assets.
-
-### Run the container
-
-Pass environment variables at runtime with `-e`:
+### Docker
 
 ```bash
-docker run -p 80:80 \
-  -e VITE_API_BASE_URL=http://your-backend-ip:9000/dashboard/v1/ \
-  -e VITE_ADMIN_API_BASE_URL=http://your-backend-ip:8001/agent-admin/v1 \
-  agentdna-dashboard
+docker build -t agentdna-fe --build-arg NEXT_PUBLIC_APP_URL=https://app.example.com .
+docker run -p 3000:3000 agentdna-fe
 ```
 
-The app will be available at `http://localhost`. Map to a different host port if needed
-(e.g. `-p 3000:80`).
+Multi-stage build on `node:22-alpine`. The image runs the standalone server as a non-root user and has a `HEALTHCHECK` on `/api/health`.
+Pass `NEXT_PUBLIC_*` values as build args. Pass server secrets as runtime env vars (`-e` / your orchestrator). Never bake them into the image.
 
-> **Note for Mac/Windows:** If the backend runs on the same machine as Docker, use
-> `host.docker.internal` instead of `localhost` as the IP. On Linux, use the host's LAN IP address.
+### Vercel
 
-### How runtime env vars work
+Works out of the box. Set the environment variables in the project settings.
 
-Environment variables are injected at container startup — you build the image once and configure it
-at runtime. There is no need to rebuild the image to change the backend URL.
+## Security
 
-`docker/entrypoint.sh` generates `/usr/share/nginx/html/env-config.js` from the env vars you pass at
-`docker run` time:
+- Security headers (HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a baseline CSP) are set in [`next.config.ts`](next.config.ts).
+- `X-Powered-By` is disabled.
+- A strict nonce-based CSP is not enabled. It would force dynamic rendering of every page. See `node_modules/next/dist/docs/app/guides/content-security-policy.md` if you need one.
 
-```js
-window.__ENV__ = {
-  VITE_API_BASE_URL: "…",
-  VITE_ADMIN_API_BASE_URL: "…"
-};
-```
+## CI
 
-`index.html` loads that file before the bundle, so `src/api/client.ts` picks the values up before any
-API call is made.
+`.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
 
+- lint, typecheck, format check, and unit tests with coverage
+- production build
+- Playwright E2E
+- Docker image build
+
+Dependabot keeps npm packages, GitHub Actions, and the Docker base image up to date.

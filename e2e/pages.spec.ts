@@ -1,0 +1,78 @@
+import { expect, test } from "@playwright/test";
+
+import { signIn } from "./helpers";
+
+const pages = [
+  { path: "/", heading: "Home" },
+  { path: "/intents", heading: "Intents" },
+  { path: "/incidents", heading: "Incidents" },
+  { path: "/agents", heading: "Agents" },
+  { path: "/tools", heading: "Services" },
+  { path: "/observability", heading: "Observability" },
+  { path: "/apps", heading: "Apps" },
+  { path: "/approvals", heading: "Approvals" },
+  { path: "/users", heading: "Users" },
+];
+
+test.beforeEach(async ({ context }) => {
+  await signIn(context);
+});
+
+for (const { path, heading } of pages) {
+  test(`${path} opens from the sidebar without errors`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    await page.goto(path === "/" ? "/incidents" : "/");
+    await page
+      .getByRole("navigation", { name: "Primary" })
+      .locator(`a[href="${path}"]`)
+      .first()
+      .click();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    await expect(page.getByText(/^Couldn’t load/)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("⌘K finds a user and opens their page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("textbox", { name: "Search" }).fill("Maya Singh");
+  await page
+    .getByRole("button", { name: /^Maya Singh/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/users\/.+/);
+});
+
+test("a reviewed intent stays reviewed after a reload", async ({ page }) => {
+  await page.goto("/incidents");
+  await page.getByRole("row").nth(1).click();
+  await expect(page).toHaveURL(/\/intents\/.+/);
+  await page.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(page.getByRole("button", { name: "Undo review" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Undo review" })).toBeVisible();
+});
+
+test("approving a request takes it off the pending list", async ({ page }) => {
+  await page.goto("/approvals");
+  const pending = page.getByRole("tab", { name: /^Pending/ });
+  const before = Number((await pending.textContent())?.match(/\d+/)?.[0]);
+  await page.getByRole("row").nth(1).click();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("button", { name: /Next request|Back to the list/ })).toBeVisible();
+  await page.goto("/approvals");
+  await expect(pending).toHaveText(new RegExp(`${before - 1}$`));
+});
+
+test("a member can't decide on requests", async ({ context, page }) => {
+  await context.clearCookies();
+  await signIn(context, "member");
+  await page.goto("/approvals");
+  await page.getByRole("row").nth(1).click();
+  await expect(page.getByText(/^Requested by/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
+});

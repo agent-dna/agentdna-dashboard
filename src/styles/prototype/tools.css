@@ -1,0 +1,24 @@
+/* AgentDNA · Tools page. Cards, trend line, header card, table and side panel are the shared ones; only the gaps between them are filled here (tl-).
+   Spacing uses the shared steps: 4, 8, 12, 16, 24, 32. */
+/* Errors over time: two cards, half a row each. Each check has the colour it has in the "Incidents by check" gauge */
+.tl-c { position: relative; grid-column: span 6; height: 340px; box-sizing: border-box; } /* the graph takes whatever the text above it leaves */ .tl-c[data-check="grade"] { --line: #4f5bd5; } .tl-c[data-check="cbac"] { --line: #2a9d8f; }
+/* Corner marks on the card and on its label */
+.tl-plot .pt-rd::after { content: ""; position: absolute; inset: -1px; border: 1px solid var(--risk-m); border-radius: inherit; pointer-events: none; --m: linear-gradient(#000 0 0); -webkit-mask: var(--m) 0 0, var(--m) 100% 0, var(--m) 0 100%, var(--m) 100% 100%; mask: var(--m) 0 0, var(--m) 100% 0, var(--m) 0 100%, var(--m) 100% 100%; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.tl-n { display: flex; flex-direction: column; gap: var(--s2); margin: var(--s2) 0 0; white-space: nowrap; } .tl-n > b { font-size: 32px; line-height: 36px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tl-n p { display: flex; align-items: center; gap: var(--s2); height: 20px; margin: 0; font: 400 12px/20px var(--mono); color: var(--text-2); } .tl-n p em { font-style: normal; font-size: 11px; } .tl-n p { text-transform: uppercase; } .tl-n p i { padding: 0 6px; border-radius: 4px; font-style: normal; }
+.tl-n .up span, .tl-n .up i { color: var(--tag-c); } .tl-n .up i { background: var(--tag-c-bg); } .tl-n .down span, .tl-n .down i { color: #2a8a5c; } .tl-n .down i { background: #f3faf6; }
+.pt-plot.tl-plot { display: block; flex: 1; min-height: 0; box-sizing: border-box; margin-top: var(--s4); padding: 0 0 24px 48px; } .tl-plot [hidden] { display: none; }
+.tl-plot .pt-a { height: 100%; min-height: 0; background: none; } .tl-plot .pt-a > svg { color: var(--line); }
+.tl-plot svg .tl-grid { stroke: #e4e4e8; stroke-dasharray: 4 4; } .tl-plot .pt-a > svg path.tl-area { stroke: none; } .tl-plot .pt-a > svg path.tl-line { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.tl-plot .pt-y, .tl-plot .pt-x { font: 400 11px/16px var(--mono); color: var(--text-2); text-transform: uppercase; } .tl-plot .pt-y { display: block; left: 0; right: auto; top: 0; bottom: 24px; width: 40px; } .tl-plot .pt-y span { position: absolute; left: 0; transform: translateY(-50%); }
+.tl-plot .pt-x { left: 48px; right: 0; } .tl-plot .pt-x span:first-child { transform: none; } .tl-plot .pt-x span:last-child { transform: translateX(-100%); }
+.tl-plot .pt-cx { border-left: 1px solid #cfcfd6; } .tl-plot .pt-pt { border: 1.5px solid var(--line); border-radius: 1px; background: #fff; box-shadow: none; box-sizing: border-box; }
+.tl-plot .pt-rd { top: 8px; gap: var(--s2); padding: var(--s3); border: 1px solid #e4e4e8; border-radius: 4px; box-shadow: 0 4px 12px rgba(16, 18, 27, .06); font: 400 11px/16px var(--mono); text-transform: uppercase; } .tl-plot .pt-rd span { display: flex; justify-content: space-between; gap: var(--s4); } .tl-plot .pt-rd::after { -webkit-mask-size: 8px 8px; mask-size: 8px 8px; }
+/* One tool: facts */
+.tl-app { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; height: 24px; padding: 0; font: inherit; } em .tl-app { height: 16px; color: var(--text); } .prf-card em:has(.tl-app) { display: flex; gap: var(--s3); } .tl-app:hover { text-decoration: underline; }
+/* What a check said: a tick, the error code, or why there is nothing */
+.tl-v { display: inline-flex; align-items: center; gap: var(--s2); font-size: 13px; white-space: nowrap; } .tl-v.warn { gap: 6px; font-size: 12px; color: var(--text-2); } .tl-v.skip { color: var(--text-3); }
+.tl-v svg.i { width: 16px; height: 16px; } .tl-v.warn svg.i { width: 14px; height: 14px; } .ag-drawer .stp .tl-v { color: var(--text-2); } .ag-drawer .stp .tl-v.fail { color: var(--risk-c); } .ag-drawer .tl-v .ix-code { --mono2: "Roboto Mono", ui-monospace, Menlo, monospace; --red: #d62000; }
+.tl-p { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; } .tl-h { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-2); }
+/* The Agents page's narrow-screen grid (three cards, the middle one wider) is for that page only: Tools keeps its 12 columns, so the two charts stay side by side */
+@media (max-width: 1500px) { .ag-main.tl-main .fr { grid-template-columns: repeat(12, minmax(0, 1fr)); } .ag-main.tl-main .fr > .fr-m { grid-column: span 4; } }

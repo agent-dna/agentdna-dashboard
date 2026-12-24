@@ -1,0 +1,5 @@
+/* AgentDNA · Incidents page (icd-). The cards, the Top 5 rows (tb-) and the table come from the shared parts. */
+.icd-main { --mono2: "Roboto Mono", ui-monospace, Menlo, monospace; --red: #d62000; }
+.icd-cn { display: flex; align-items: center; gap: 8px; min-width: 0; } .icd-cn b { font-size: 13px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .icd-main .tb-r .ix-code { height: 20px; font-size: 11px; }
+.icd-ck { display: inline-flex; align-items: center; gap: 6px; }
+.icd-main .fr-m .sb .tb-sw { margin-right: 1px; }

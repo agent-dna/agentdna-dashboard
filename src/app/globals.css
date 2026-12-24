@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* AgentDNA design tokens. Use these names (bg-subtle, text-muted, border-border…), not raw hex values. */
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-geist-mono);
+
+  /* Surfaces */
+  --color-background: #ffffff;
+  --color-canvas: #f7f7f8;
+  --color-subtle: #f4f4f6;
+  --color-hover: #f7f7f8;
+
+  /* Text, strongest to faintest */
+  --color-foreground: #1b1b1f;
+  --color-strong: #3c3f46;
+  --color-muted: #6b6f76;
+  --color-faint: #9599a0;
+
+  /* Lines */
+  --color-border: #e4e4e8;
+  --color-divider: #ededf0;
+
+  /* Status */
+  --color-danger: #d62000;
+  --color-danger-strong: #b42318;
+  --color-danger-soft: #fff6f4;
+  --color-warning: #c2650f;
+  --color-warning-soft: #fff8f1;
+  --color-caution: #946f00;
+  --color-caution-soft: #fcf6e0;
+  --color-success: #2a8a5c;
+  --color-success-soft: #f3faf6;
+
+  --shadow-panel: 0 1px 2px rgb(16 18 27 / 0.04);
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground;
+    /* The design's stylesheets count on the browser's own line height, not Tailwind's 1.5. */
+    line-height: normal;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}

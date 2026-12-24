@@ -1,0 +1,16 @@
+/*
+ * The prototype's stylesheets name their fonts by family ("Inter", "Geist Mono", "Roboto Mono").
+ * next/font serves them under generated names, exposed as CSS variables on <html> (app/layout.tsx).
+ * This file points the prototype's font tokens at those variables. Import it after the prototype CSS.
+ */
+:root {
+  --font: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.in-main,
+.icd-main,
+.tl-main,
+.gx {
+  --mono2: var(--font-roboto-mono), ui-monospace, Menlo, monospace;
+}

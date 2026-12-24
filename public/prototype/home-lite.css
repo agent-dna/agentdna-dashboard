@@ -1,0 +1,260 @@
+/* AgentDNA · Home, in the Ask ADNA visual language.
+   Grey header strips, rounded cards, ink + grey with red only for blocked and critical,
+   and every chart drawn as thin rounded ticks. Loaded after styles.css. */
+:root {
+  --completed: #2B52C6; /* successful: blue */
+  --incident: #D6A000;  /* with incident: amber */
+  --blocked: #D62000;   /* blocked: red */
+  --risk-h: #2B2D33;
+  --risk-m: #B9BBC2;
+  --risk-l: #E3E4E8;
+  --link: #1B1B1F;
+  --strip-bg: rgba(217, 217, 217, .3);
+  --card-line: rgba(27, 27, 31, .08);
+}
+
+/* ---------- Cards ---------- */
+.content { gap: 16px; }
+.card { border: 1px solid var(--card-line); border-radius: 20px; overflow: hidden; }
+.card-title { font-size: 14px; font-weight: 600; }
+.card-sub { font-size: 12px; color: var(--text-2); }
+
+/* Header strips: the left title and the right tabs share one grey band */
+.intents .left .head,
+.ent .head { height: 54px; padding: 0 20px; align-items: center; background: var(--strip-bg); }
+.intents .left .head { display: flex; justify-content: space-between; }
+.intents .left { border-right-color: var(--divider); }
+.tabs { height: 54px; background: var(--strip-bg); border-bottom: 0; }
+.tab { height: 54px; }
+.tab[aria-selected="true"]::after { bottom: 0; }
+.tabs .btn.icon { background: transparent; border-color: transparent; }
+.tabs .btn.icon:hover { background: rgba(255, 255, 255, .7); }
+
+/* ---------- Gauge: tick half donut ---------- */
+.gauge-wrap { margin-top: 34px; }
+.gauge-wrap line { transition: opacity .2s var(--ease), stroke .25s var(--ease); cursor: pointer; }
+.gauge-wrap.dim line:not(.hot) { opacity: .22; }
+.gauge-value { color: var(--text); font-weight: 400; font-size: 52px; letter-spacing: -0.035em; bottom: 0; }
+.gauge-caption { margin-top: 14px; }
+.legend3 .lab .sq { border-radius: 2px; }
+.legend3 .val b { font-weight: 500; }
+
+/* ---------- Critical: one quiet line, like the tray under the chat box ---------- */
+.crit-line { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 14px 20px; background: var(--bg-root); border-top: 1px solid var(--divider); font-size: 13px; white-space: nowrap; min-width: 0; }
+.crit-line b { font-weight: 500; }
+.crit-line .ct { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crit-line .cx-inspect { flex: none; }
+.crit-line .cx-inspect svg.i { width: 12px; height: 12px; }
+.crit { border-top-color: var(--divider); }
+.crit .tile { border-radius: 10px; }
+
+/* ---------- Intents table: scan the words, actions on hover ---------- */
+.tbl { grid-template-columns: 104px minmax(0, 1fr) 160px 52px 52px 176px; }
+.tbl .th { height: 36px; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+.tbl .th button.sort svg.i { width: 11px; height: 11px; }
+.tbl .td { min-height: 58px; border-bottom-color: #F3F3F5; }
+.tbl .tr.stripe .td { background: transparent; }
+.tbl .tr:hover .td { background: #FAFAFB; }
+.prompt { font-weight: 400; color: var(--text); line-height: 19px; }
+.sev2 { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: var(--text); white-space: nowrap; }
+.sev2 i { width: 6px; height: 6px; border-radius: 50%; background: var(--text); flex: none; }
+.sev2.Critical { color: var(--risk-c); }
+.sev2.Critical i { background: var(--blocked); }
+.sev2.Medium { color: var(--text-2); }
+.sev2.Medium i { background: transparent; border: 1.3px solid var(--text-2); width: 7px; height: 7px; }
+.sev2.Low { color: var(--text-3); }
+.sev2.Low i { background: #C9CACF; }
+.person .avatar { background: var(--bg-subtle); color: var(--text-2); font-weight: 500; }
+.person .pt b { font-weight: 500; }
+.tbl .chip { border-color: transparent; background: transparent; color: var(--text-2); padding: 0 4px; }
+.tbl .chip svg.i { color: var(--text-3); }
+.tbl .chip:hover, .tbl .chip:focus-visible { background: var(--bg-subtle); border-color: transparent; }
+.tbl .td:last-child .btn { opacity: 0; transform: translateX(4px); transition: opacity .18s var(--ease), transform .22s var(--ease), background .15s, border-color .15s; }
+.tbl .tr:hover .td:last-child .btn, .tbl .td:last-child .btn:focus-visible, .tbl .td:last-child .btn.assigned { opacity: 1; transform: none; }
+.tbl-foot .link, .ent .foot .link { color: var(--text); }
+.tbl-foot .link svg.i, .ent .foot .link svg.i { transition: transform .2s var(--ease); }
+.tbl-foot .link:hover, .ent .foot .link:hover { text-decoration: none; }
+.tbl-foot .link:hover svg.i, .ent .foot .link:hover svg.i { transform: translateX(3px); }
+.btn.icon.on { background: #fff; border-color: var(--border); }
+.btn.icon.on svg.i { color: var(--text); }
+
+/* ---------- Agents / Apps ---------- */
+.ent .total { padding: 20px 20px 0; }
+.ent .total .big { font-size: 46px; font-weight: 400; letter-spacing: -0.035em; line-height: 1.1; }
+.ent .total .unit { font-weight: 400; }
+/* Risk split as one strip of ticks; each risk band stays a button */
+.strip { margin: 16px 20px 0; gap: 0; height: 28px; }
+.strip button { height: 28px; border-radius: 0 !important; -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); }
+.strip.has-sel button:not(.sel) { opacity: .25; }
+.keys { padding-top: 12px; }
+.keys .sq { border-radius: 2px; }
+.keys button b { font-weight: 500; }
+.ent .divider { margin-top: 20px; background: var(--divider); }
+.chart-head { padding: 14px 20px 8px; }
+.rows { padding: 2px 0 8px; }
+.erow { height: 38px; }
+.erow:hover { background: #FAFAFB; }
+.rtag { background: transparent !important; color: var(--text-3) !important; font-weight: 500; width: 14px; }
+.rtag.C { color: var(--risk-c) !important; font-weight: 600; }
+/* Bars as tick strips */
+.bar { gap: 0; height: 12px; -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); }
+.bar i, .bar i:first-child, .bar i:last-child { height: 12px; border-radius: 0; }
+.erow .value { font-weight: 500; }
+.ent .foot { border-top-color: var(--divider); }
+
+/* Calm entrance, same easing as the chat */
+.content > .card { animation: liteIn .55s var(--ease) both; }
+.content > .card:nth-child(2) { animation-delay: 80ms; }
+.content > .card:nth-child(3) { animation-delay: 140ms; }
+@keyframes liteIn { from { opacity: 0; transform: translateY(8px); } }
+.bar, .strip { animation: liteWipe .9s var(--ease) both; animation-delay: .25s; }
+@keyframes liteWipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ---------- Incidents list (replaces the All / Open / Blocked table) ---------- */
+.ihead { height: 54px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 20px; background: var(--strip-bg); }
+.ihead .card-sub { color: var(--text-2); }
+.isort { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--text); transition: background .15s; }
+.isort svg.i { width: 12px; height: 12px; color: var(--text-2); }
+.isort:hover { background: rgba(255, 255, 255, .75); }
+.ipills { display: flex; flex-wrap: nowrap; gap: 6px; padding: 14px 20px 6px; overflow-x: auto; scrollbar-width: none; }
+.ipills::-webkit-scrollbar { display: none; }
+.ipill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; white-space: nowrap; flex: none; color: var(--text); background: #fff; transition: background .15s, border-color .15s, color .15s; }
+.ipill .n { color: var(--text-3); font-size: 11.5px; }
+.ipill:hover { border-color: #D3D4DA; }
+.ipill[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #fff; }
+.ipill[aria-pressed="true"] .n { color: rgba(255, 255, 255, .6); }
+
+.itbl { display: flex; flex-direction: column; padding: 0 20px; }
+.ith, .itr { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(180px, 250px) 54px 32px; gap: 0 12px; align-items: center; }
+.ith { height: 38px; font-size: 12px; color: var(--text-2); border-bottom: 1px solid var(--divider); }
+.ith span:first-child { grid-column: 1 / 3; }
+.ith span:first-child + span { grid-column: 3; }
+.ith > span:nth-child(3) { grid-column: 4; }
+.itr { min-height: 60px; border-bottom: 1px solid #F3F3F5; cursor: pointer; margin: 0 -20px; padding: 0 20px; transition: background .15s; animation: rise .45s var(--ease) both; animation-delay: calc(var(--r) * 50ms); }
+.itr:last-child { border-bottom: 0; }
+.itr:hover { background: #FAFAFB; }
+.rk2 { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--text-3); background: var(--bg-subtle); }
+.rk2.C { color: var(--risk-c); background: #FCEBE8; }
+.rk2.H { color: var(--text); }
+.ie { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ie b { font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ie span { font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iaa { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; white-space: nowrap; }
+.iaa .grp { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.iaa .grp > span:not(.pl) { overflow: hidden; text-overflow: ellipsis; }
+.iaa .pl { color: var(--text-3); font-size: 12px; }
+.iaa .red { color: var(--risk-c); }
+.iaa svg.to { width: 12px; height: 12px; color: var(--text-3); flex: none; }
+.iaa svg.host { width: 13px; height: 13px; color: var(--risk-c); flex: none; }
+.it { font-size: 13px; color: var(--text-2); }
+.ia { display: flex; justify-content: flex-end; }
+.ia .btn.icon { width: 30px; height: 30px; border-radius: 8px; }
+.ia .btn.icon svg.i { color: var(--text-2); }
+.ia .btn.icon:hover svg.i { color: var(--text); }
+.ia .btn.assigned { padding: 0; justify-content: center; }
+.ia .btn.assigned .avatar { width: 20px; height: 20px; font-size: 9px; }
+.intents .right .tbl-foot { padding-top: 10px; }
+
+/* Gauge sits in the middle of whatever height the Incidents list gives the card */
+.intents .left .gauge-wrap { margin-top: auto; }
+.intents .left .legend3 { margin-bottom: auto; }
+.intents .left .crit-line { margin-top: 0; }
+.tip .li .aff { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--risk-c); }
+.tip .li .aff + .rtag { margin-left: 8px; }
+/* Same footer line as the Agents and Apps cards */
+.ifoot { margin-top: auto; border-top: 1px solid var(--divider); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; font-size: 12px; color: var(--text-2); }
+.ifoot .link { color: var(--text); font-size: 13px; }
+.ifoot .link svg.i { transition: transform .2s var(--ease); }
+.ifoot .link:hover { text-decoration: none; }
+.ifoot .link:hover svg.i { transform: translateX(3px); }
+/* Rows share the card's height evenly, so no extra gap collects under the last one */
+.intents .right .itbl { flex: 1; }
+.intents .right .itr { flex: 1; }
+.intents .right .ith { flex: none; }
+/* Stopped before it reached the app */
+.iaa .nr { color: var(--text-3); text-decoration: line-through; text-decoration-color: rgba(149, 153, 160, .6); }
+.iaa svg.nr-i { width: 12px; height: 12px; color: var(--text-3); flex: none; }
+.tip .li .aff.nr { color: var(--text-3); }
+
+/* ---------- Lower row: Agents/Apps stacked left, four metric cards right ---------- */
+.lower { grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr 1fr; grid-auto-rows: 1fr; gap: 16px; }
+.lower #agents { grid-column: 1; grid-row: 1; }
+.lower #apps { grid-column: 1; grid-row: 2; }
+.lower .ent { min-height: 0; padding-bottom: 22px; }
+.ent .head .link { font-size: 13px; }
+.lower .card { animation: liteIn .55s var(--ease) both; animation-delay: 140ms; }
+.metric { display: flex; flex-direction: column; min-width: 0; }
+.metric .head { height: 54px; padding: 0 20px; display: flex; align-items: center; background: var(--strip-bg); }
+.metric .head .card-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Same rhythm as Agents/Apps: number, tick strip, keys on the same lines */
+.metric .total { padding: 20px 20px 0; display: flex; align-items: baseline; gap: 8px; }
+.metric .total .big { font-size: 46px; font-weight: 400; letter-spacing: -0.035em; line-height: 1.1; }
+.metric .total .unit { font-size: 14px; color: var(--text-2); white-space: nowrap; }
+.mstrip { display: flex; margin: 16px 20px 0; height: 28px; -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 5px); }
+.mstrip span { display: block; height: 100%; }
+.mkeys { display: flex; gap: 16px; padding: 12px 20px 0; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.mkeys span { display: inline-flex; align-items: center; gap: 5px; }
+.mkeys .sq { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.mkeys b { font-weight: 500; color: var(--text); }
+@media (max-width: 1240px) { .lower { grid-template-columns: 1fr 1fr; grid-auto-rows: auto; } .lower #agents, .lower #apps { grid-column: 1 / -1; grid-row: auto; } }
+
+/* Bottom cards: quiet label instead of a grey heading strip, so the numbers lead */
+.lower .card .head { height: auto; padding: 18px 20px 0; background: transparent; }
+.lower .card .card-title { color: var(--text-2); font-weight: 500; }
+.lower .ent .total, .lower .metric .total { padding-top: 14px; }
+.lower .ent .head .link { color: var(--text-2); }
+.lower .ent .head .link:hover { color: var(--text); }
+
+/* Tick strips on one shared grid: each colour gets whole ticks, so no tick is cut at a boundary */
+.strip.tk, .mstrip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0; -webkit-mask: none; mask: none; }
+.strip.tk button, .mstrip span { display: flex; height: 28px; min-width: 0; background: none !important; -webkit-mask: none; mask: none; border-radius: 0 !important; padding: 0; }
+.strip.tk button i, .mstrip span i { flex: 1; min-width: 0; height: 100%; background: linear-gradient(90deg, var(--c) 0 2px, transparent 2px); }
+
+/* Right-click → Ask ADNA: ask box on top (Fibery), grey group label + plain rows (Notion) */
+.ctx-menu { padding: 4px; width: 248px; min-width: 0; }
+.ctx-in { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; margin: -4px -4px 4px; border-bottom: 1px solid var(--divider); }
+.ctx-in svg.i { width: 14px; height: 14px; flex: none; color: var(--text-3); }
+.ctx-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 13px var(--font); color: var(--text); }
+.ctx-in input::placeholder { color: var(--text-3); }
+.ctx-in kbd { font: 11px var(--font); color: var(--text-3); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; line-height: 16px; }
+.ctx-g { font-size: 11px; color: var(--text-3); padding: 6px 8px 2px; }
+.ctx-menu .mi { height: 30px; padding: 0 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 30px; }
+.ctx-menu .mi:focus-visible { outline: 0; background: var(--bg-hover); }
+
+/* Next views are off: nothing in Home that opens a drawer or sheet looks clickable */
+.no-next .content [data-act="inspect"], .no-next .content [data-act="entity"], .no-next .content [data-act^="viewall-"] { cursor: default; }
+.no-next .content [data-act^="viewall-"]:hover { text-decoration: none; }
+.no-next .content [data-act^="viewall-"]:hover svg.i { transform: none; }
+.no-next .content .itr[data-act="inspect"]:hover, .no-next .content .erow:hover { background: transparent; }
+/* Legend: "Completed with / incident" on two lines; values stay on one line across all three */
+.intents .legend3 { align-items: flex-start; }
+.intents .legend3 .lab { align-items: flex-start; line-height: 16px; min-height: 32px; }
+.intents .legend3 .lab .sq { margin-top: 4px; flex: none; }
+
+/* One-line risk tooltip: colour, level, count, share */
+.tip:has(.tip1) { min-width: 0; padding: 6px 10px; }
+.tip1 { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--text-2); }
+.tip1 .sq { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.tip1 b { color: var(--text); font-weight: 500; margin-left: 6px; }
+.tip1 .pc { color: var(--text-3); }
+
+/* Button labels (data-tt): small dark label, not a white card */
+.tip:has(> .tt) { min-width: 0; padding: 4px 8px; background: #1B1B1F; border-color: #1B1B1F; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+.tip > .tt { color: #fff; font-size: 12px; line-height: 16px; }
+
+/* Colour-blind safe legend: each status has its own shape (✓ ⚠ ⊘), not only a colour */
+/* Icons sit in one 14px box with the same stroke; numbers start exactly under the label text */
+.intents .legend3 .lab { gap: 7px; }
+.intents .legend3 .lab .lg-i { display: inline-grid; place-items: center; width: 14px; height: 16px; flex: none; }
+.intents .legend3 .lab .lg-i svg.i { width: 13px; height: 13px; stroke-width: 2; }
+.intents .legend3 .val { padding-left: 21px; margin-top: 4px; }
+
+/* Line under the big number: how the second number relates to it, and the time range */
+.lower .desc { padding: 4px 20px 0; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lower .mstrip, .lower .ent .strip { margin-top: 14px; }
+
+/* Legend v3: number on top, label underneath, three equal columns. A wrapped label only grows downward. */
+.intents .legend3 { display: flex; justify-content: space-between; gap: 16px; padding: 0 32px; align-items: flex-start; }
+.intents .legend3 button { display: flex; flex-direction: column; align-items: flex-start; }
+.intents .legend3 .val { order: -1; padding-left: 0; margin: 0 0 6px; }
+.intents .legend3 .lab { min-height: 0; gap: 6px; }
