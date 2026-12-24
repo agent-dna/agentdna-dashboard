@@ -1,6 +1,13 @@
 "use client";
 
-import { type ReactNode, type SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type SyntheticEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 const secrets = ["password", "new", "again"];
 
@@ -81,7 +88,7 @@ export function useAuthForm<Name extends string>({
     return first;
   }
 
-  async function onSubmit(event?: SubmitEvent<HTMLFormElement>) {
+  async function onSubmit(event?: SyntheticEvent) {
     event?.preventDefault();
     if (isPending) return;
     const values = readValues();
