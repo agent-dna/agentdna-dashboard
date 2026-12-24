@@ -1,0 +1,11 @@
+/* Sign-in and sign-up pages. The design's own file, plus the one colour it takes from `accent.css`. */
+@import "./prototype/login.css";
+
+.lgn {
+  --ok: #2a8a5c;
+}
+
+/* The design's form is always 376px wide, which is more than a phone has. */
+.lgn .lgn-f {
+  width: min(376px, 100%);
+}

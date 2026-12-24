@@ -1,0 +1,67 @@
+/* AgentDNA · Sign in and create account. The strand from the logo on the left, the form in a white card on the right.
+   Every control is 40px tall with an 8px radius; spacing is 4, 8, 12, 16, 24 or 32. Colours are the logo's navy and the dashboard's own. */
+.lgn { --ln: #e4e4e8; --ring: 0 0 0 3px rgba(94, 106, 210, .16); --navy: #0a2148; --top: max(40px, calc(50vh - 232px)); display: grid; grid-template-columns: 56vw minmax(0, 1fr); min-height: 100vh; }
+.lgn[data-v="register"] { --top: max(40px, calc(50vh - 272px)); } /* the longer form starts higher, so it stays in the middle too */
+.lgn ::selection { background: var(--primary-soft); }
+.lgn button:disabled { cursor: default; }
+
+/* Left: the artwork, the logo and one line. The same on every view, so only the form changes. The logo is the one-colour white version, the strand cut out */
+.lgn-l { position: sticky; top: 8px; height: calc(100vh - 16px); min-width: 0; margin: 8px; border-radius: 12px; overflow: hidden; color: #fff; background: radial-gradient(120% 90% at 70% 30%, #16306a 0, var(--navy) 55%, #071833 100%); transition: opacity .2s; }
+.lgn-l canvas, .lgn-r canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.lgn-l p { position: absolute; right: 32px; bottom: 32px; margin: 0; font-size: 18px; line-height: 26px; font-weight: 500; letter-spacing: -.01em; }
+
+.lgn-logo { position: absolute; left: 32px; top: 32px; width: 124px; height: 28px; object-fit: contain; object-position: left; }
+
+/* Right: the form, in the middle of the white card. Very light dots cover the card and wander at random (login-art.js) */
+.lgn-r { position: relative; display: flex; justify-content: center; min-width: 0; margin: 8px 8px 8px 0; padding: 0 24px; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.lgn-f { position: relative; flex: none; align-self: flex-start; width: 376px; margin: calc(var(--top) - 9px) 0 16px; background: #fff; box-shadow: 0 0 20px 14px #fff; } /* white, so no dots sit behind the words */
+.lgn-f h1 { margin: 0 0 24px; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; }
+.lgn-f h1:focus { outline: none; } .lgn-f h1:has(+ .lgn-sub) { margin-bottom: 8px; }
+.lgn-sub { margin: 0 0 24px; font-size: 14px; line-height: 20px; color: var(--text-2); text-wrap: pretty; } .lgn-sub b { font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+.lgn-f form { display: grid; gap: 16px; }
+
+.lgn-in { position: relative; display: grid; gap: 8px; min-width: 0; } .lgn-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 8px; }
+.lgn-lb { display: flex; justify-content: space-between; font-size: 13px; line-height: 20px; font-weight: 500; }
+.lgn-bx { position: relative; display: flex; align-items: center; height: 40px; border: 1px solid var(--ln); border-radius: 8px; background: #fff; transition: border-color .12s, box-shadow .12s; }
+.lgn-bx:hover { border-color: #d3d4da; } .lgn-bx:focus-within { border-color: var(--primary); box-shadow: var(--ring); }
+.lgn-bx input { flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0 12px; border: 0; border-radius: 7px; background: none; font-size: 14px; caret-color: var(--primary); outline: none; }
+.lgn-bx input::placeholder { color: #6f737b; } .lgn-bx input:-webkit-autofill { -webkit-text-fill-color: var(--text); box-shadow: 0 0 0 40px #fff inset; }
+.lgn-bx.bad { border-color: var(--risk-c); } .lgn-bx.bad:focus-within { box-shadow: 0 0 0 3px rgba(180, 35, 24, .12); }
+.lgn-eye { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-right: 3px; border-radius: 6px; color: var(--text-2); } .lgn-eye:hover { background: var(--bg-subtle); color: var(--text); } .lgn-eye svg.i { width: 16px; height: 16px; }
+.lgn-eye:focus-visible, .lgn-mini:focus-visible { outline-offset: -2px; }
+.lgn-mini { flex: none; height: 32px; margin-right: 3px; padding: 0 12px; border-radius: 6px; background: var(--bg-subtle); font-size: 13px; font-weight: 500; white-space: nowrap; } .lgn-mini:hover { background: var(--bg-active-nav); }
+.lgn-mk { flex: none; display: inline-flex; align-items: center; gap: 4px; padding-right: 12px; font-size: 13px; color: var(--text-2); white-space: nowrap; } .lgn-mk svg.i, .lgn-ht.ok svg.i { color: var(--ok); }
+.lgn-ht, .lgn-er { display: flex; align-items: flex-start; gap: 4px; margin: 0; font-size: 12px; line-height: 16px; color: var(--text-2); } .lgn-ht[hidden] { display: none; } .lgn-ht svg.i, .lgn-er svg.i { width: 12px; height: 12px; margin-top: 2px; }
+.lgn-in:has(> .lgn-2 .bad) > #rule { display: none; } /* the error already says it */
+.lgn-er { color: var(--risk-c); } .lgn-er:empty { display: none; } .lgn-er button { color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.lgn-org { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; border-radius: 8px; background: var(--bg-subtle); font-size: 13px; } .lgn-org span { font-weight: 500; } .lgn-org b { display: inline-flex; align-items: center; gap: 8px; font: 400 12px/16px var(--mono); color: var(--text-nav); } .lgn-org svg.i { width: 12px; height: 12px; color: var(--text-2); }
+
+.lgn-go { display: grid; gap: 8px; margin-top: 8px; }
+.lgn .btn { justify-content: center; width: 100%; height: 40px; padding: 0 16px; border-radius: 8px; font-size: 14px; gap: 8px; } .lgn .btn svg.i { width: 16px; height: 16px; } .lgn .btn:not(.primary) { border-color: var(--ln); }
+.lgn .btn.primary:disabled { background: var(--bg-active-nav); border-color: var(--bg-active-nav); color: var(--text-2); }
+.lgn .btn.primary:active:not(:disabled) { background: var(--primary-ink); } .lgn .btn.busy { pointer-events: none; } .lgn .btn:focus-visible { border-radius: 8px; }
+.lgn-sp { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .4); border-top-color: #fff; animation: lgnSpin .7s linear infinite; } @keyframes lgnSpin { to { transform: rotate(1turn); } }
+.lgn-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; font-size: 12px; line-height: 16px; color: var(--text-2); } .lgn-or::before, .lgn-or::after { content: ""; flex: 1; height: 1px; background: var(--ln); }
+/* The other kind of account: a row of its own under the form, in the same spot on the user and the admin form */
+.lgn-m { min-height: var(--m, 0); } .lgn[data-v="signin"], .lgn[data-v="admin"] { --m: 316px; }
+.lgn-ask { margin: 32px 0 8px; font-size: 13px; line-height: 20px; color: var(--text-2); }
+.lgn-ac { display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 16px 0 12px; border-radius: 12px; background: var(--bg-root); text-align: left; transition: background .12s; } .lgn-ac:hover { background: var(--bg-subtle); } .lgn-ac:focus-visible { border-radius: 12px; }
+.lgn-ac > span { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--ln); border-radius: 8px; background: #fff; color: var(--text-nav); } .lgn-ac svg.i { flex: none; width: 16px; height: 16px; } .lgn-ac > svg.i { color: var(--text-2); }
+.lgn-ac b { flex: 1; font-size: 13px; line-height: 20px; font-weight: 500; } .lgn-ac em { display: block; font-style: normal; font-weight: 400; font-size: 12px; line-height: 16px; color: var(--text-2); }
+.lgn-alt { margin: 24px 0 0; font-size: 13px; line-height: 20px; color: var(--text-2); }
+.lgn-a { font-weight: 500; color: var(--text); text-decoration: underline; text-decoration-color: #c3c5cc; text-underline-offset: 3px; } .lgn-a:hover { text-decoration-color: currentColor; }
+.lgn-in > .lgn-a { position: absolute; top: 0; right: 0; font-size: 13px; line-height: 20px; color: var(--text-2); text-decoration-color: transparent; } .lgn-in > .lgn-a:hover { color: var(--text); text-decoration-color: currentColor; }
+
+/* Six boxes, one real input on top: typing, pasting and autofill all just work */
+.lgn-cd { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } .lgn-cd span { display: grid; place-items: center; height: 40px; border: 1px solid var(--ln); border-radius: 8px; background: #fff; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lgn-cd input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: transparent; caret-color: transparent; outline: none; cursor: text; } .lgn-cd input::selection { background: none; }
+.lgn-cd:focus-within span.at { border-color: var(--primary); box-shadow: var(--ring); } .lgn-cd:focus-within span.at:empty::after { content: ""; width: 1px; height: 18px; background: var(--primary); animation: lgnBlink 1s steps(1) infinite; } @keyframes lgnBlink { 50% { opacity: 0; } }
+.lgn-cd.bad span { border-color: var(--risk-c); }
+#mailcode:empty { display: none; }
+.lgn-ec { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--ln); border-radius: 8px; background: #fff; } .lgn-ec p { margin: 0; display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; color: var(--text-2); }
+
+/* Signing in: the artwork and the form fade, the white card grows into the dashboard's own card, then the dashboard opens */
+.lgn.go { grid-template-columns: 232px minmax(0, 1fr); transition: grid-template-columns .36s cubic-bezier(.16, 1, .3, 1); } .lgn.go .lgn-f, .lgn.go .lgn-r canvas { opacity: 0; transition: opacity .14s; } .lgn.go .lgn-l { opacity: 0; } 
+
+@media (max-width: 1000px) { .lgn { grid-template-columns: minmax(0, 1fr); } .lgn-l { display: none; } .lgn-r { margin-left: 8px; } }
+@media (prefers-reduced-motion: reduce) { .lgn, .lgn * { transition: none !important; } .lgn-cd span::after { animation: none !important; } }

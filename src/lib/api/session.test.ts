@@ -52,3 +52,15 @@ it("tells wrong credentials from a broken API, and sets no cookie for either", a
 
   expect(setCookie).not.toHaveBeenCalled();
 });
+
+it("signs in at the endpoint that fits the details", async () => {
+  fetchMock.mockImplementation(async () => Response.json({ status: false }, { status: 400 }));
+  await signIn(credentials);
+  await signIn({ email: "person@example.com", otp: "012345" });
+  await signIn({ username: "alex", password: "example-password" });
+  expect(fetchMock.mock.calls.map(([url]) => String(url).split("/v1")[1] ?? url)).toEqual([
+    expect.stringMatching(/\/login$/),
+    expect.stringMatching(/\/login\/verify-otp$/),
+    expect.stringMatching(/\/admin-login$/),
+  ]);
+});

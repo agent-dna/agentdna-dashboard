@@ -28,7 +28,7 @@ and the Next.js 16 docs in `node_modules/next/dist/docs/` (routing, layouts, CSS
 | Agents list, table and cards views (`agents.js` `showList`, hash `#agents`)                                         | `/agents`             | `src/app/(app)/agents/page.tsx`                                                                 |
 | Agent detail (`agents.js` `showAgent`, hash `#agents/<name>`)                                                       | `/agents/[agentId]`   | `src/app/(app)/agents/[agentId]/page.tsx`                                                       |
 | Ask ADNA (`ask.js`)                                                                                                 | `/ask`                | `src/app/(app)/ask/page.tsx`                                                                    |
-| Sign in (not in the prototype)                                                                                      | `/login`              | exists, unchanged                                                                               |
+| Sign in and sign up (own design)                                                                                    | `/login`, `/signup`   | `src/app/(auth)/…`                                                                              |
 | Apps, Observability, Resources, Approvals, Users                                                                    | **no route**          | Not designed: the prototype only shows a toast ("… isn’t part of this Home prototype"). See Q1. |
 
 Not routes (client overlays, opened from any page):
@@ -78,7 +78,7 @@ src/app/(app)/(home)/page.tsx      /
 src/app/(app)/intents/…            /intents, /intents/[intentId]
 src/app/(app)/agents/…             /agents, /agents/[agentId]
 src/app/(app)/ask/page.tsx         /ask
-src/app/login/…                    outside (app): no sidebar
+src/app/(auth)/login, signup       outside (app): no sidebar
 ```
 
 `(app)/layout.tsx` holds what every signed-in page shares, because the prototype keeps it alive across

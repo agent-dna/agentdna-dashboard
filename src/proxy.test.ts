@@ -18,6 +18,7 @@ describe("proxy matcher", () => {
 
   it.each([
     "/login",
+    "/signup",
     "/api/health",
     "/api/intents",
     "/assets/logos/stripe.png",

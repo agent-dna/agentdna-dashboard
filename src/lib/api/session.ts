@@ -14,15 +14,24 @@ const TIMEOUT_MS = 10_000;
 /** `unregistered`: an admin account this dashboard doesn't know. */
 export type SignInError = "invalid" | "unregistered" | "unavailable";
 
+export type Credentials =
+  | { email: string; password: string }
+  /** `otp`: the code from `sendSignInCode`. */
+  | { email: string; otp: string }
+  | { username: string; password: string };
+
 /**
  * Signs in and stores the session in an HttpOnly cookie, so browser code never sees it.
  * Sets a cookie, so call it from a Server Function. Returns the error, or nothing on success.
  */
-export async function signIn(
-  credentials: { email: string; password: string } | { username: string; password: string },
-): Promise<SignInError | undefined> {
+export async function signIn(credentials: Credentials): Promise<SignInError | undefined> {
   // Admins have accounts of their own, which `/login` doesn't know.
-  const path = "username" in credentials ? "/admin-login" : "/login";
+  const path =
+    "username" in credentials
+      ? "/admin-login"
+      : "otp" in credentials
+        ? "/login/verify-otp"
+        : "/login";
   try {
     const response = await fetch(`${env.AGENTDNA_API_URL}${path}`, {
       method: "POST",
@@ -31,7 +40,8 @@ export async function signIn(
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     // The API answers 400, not 401, to wrong credentials.
-    if (response.status === 400) return "invalid";
+    // 404: the account went away after its code was sent.
+    if (response.status === 400 || response.status === 404) return "invalid";
     if (response.status === 403) return "unregistered";
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 

@@ -1040,7 +1040,45 @@ async function formFields(request, text) {
   return Object.fromEntries(await Promise.all(fields));
 }
 
-const publicPosts = ["/login", "/admin-login"];
+const session = (name) => `agentdna_session=${name}; Path=/; Max-Age=604800; HttpOnly`;
+const checkOtp = ({ otp }) =>
+  otp === "000000" ? { status: 400, message: "invalid or expired OTP" } : ok({});
+/** An email that starts with "new" has no account yet. */
+const isNew = ({ email }) => email.startsWith("new");
+
+/** The endpoints that need no session. The ones with `signsIn` answer with one. */
+const publicPosts = {
+  "/login": {
+    signsIn: "member",
+    answer: ({ password }) =>
+      password === "wrong" ? { status: 400, message: "invalid credentials" } : ok({}),
+  },
+  "/admin-login": {
+    signsIn: "admin",
+    answer: ({ password }) => (password === "wrong" ? { status: 400, message: "invalid" } : ok({})),
+  },
+  "/login/send-otp": {
+    answer: (body) =>
+      isNew(body)
+        ? { status: 404, message: "this email is not registered", data: { registered: false } }
+        : ok(),
+  },
+  "/login/verify-otp": { signsIn: "member", answer: checkOtp },
+  "/register-user": {
+    answer: (body) =>
+      isNew(body)
+        ? ok({ email: body.email, orgID: body.orgID })
+        : {
+            status: 500,
+            message: `failed to register user: pq: duplicate key value violates unique constraint "new_org_users_pkey"`,
+          },
+  },
+  "/forgot-password": {
+    answer: (body) =>
+      isNew(body) ? { status: 404, message: "no account found with that email" } : ok(),
+  },
+  "/reset-password": { answer: checkOtp },
+};
 const memberPosts = ["/logout", "/update-intent-status", "/agents-creation-requests-edit"];
 
 createServer(async (request, response) => {
@@ -1053,11 +1091,11 @@ createServer(async (request, response) => {
   const headers = { "Content-Type": "application/json; charset=utf-8" };
 
   let result;
-  if (request.method === "POST" && publicPosts.includes(url.pathname)) {
-    const isMember = url.pathname === "/login";
-    headers["Set-Cookie"] =
-      `agentdna_session=${isMember ? "member" : "admin"}; Path=/; Max-Age=604800; HttpOnly`;
-    result = JSON.parse(text).password === "wrong" ? { status: 400, message: "invalid" } : ok({});
+  const publicPost = request.method === "POST" && publicPosts[url.pathname];
+  if (publicPost) {
+    result = publicPost.answer(JSON.parse(text));
+    if (publicPost.signsIn && result.status === 200)
+      headers["Set-Cookie"] = session(publicPost.signsIn);
   } else if (!token) result = { status: 401, message: "not logged in" };
   else if (request.method === "GET")
     result = get[url.pathname]?.(url.searchParams, isAdmin) ?? missing("endpoint");
