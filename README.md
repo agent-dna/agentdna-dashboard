@@ -148,7 +148,8 @@ them drop a `hideable` column on the bin. Intents remembers both per browser; se
 The design comes from the HTML prototype. Its stylesheets are in [`src/styles/prototype`](src/styles/prototype),
 **unchanged**: don't edit or reformat them. Components output the prototype's markup and class names, so those
 files style them. They are imported once, in [`src/app/layout.tsx`](src/app/layout.tsx), in the prototype's
-order. [`fonts.css`](src/styles/fonts.css) points the prototype's font names at the `next/font` variables. The
+order. [`fonts.css`](src/styles/fonts.css) points the prototype's font names at the `next/font` variables. [`accent.css`](src/styles/accent.css)
+adds the design's accent colours, last, and repeats them for markup that differs from the design's. The
 prototype's images are in [`public/assets`](public/assets).
 
 Component folders are named after the stylesheet family their markup belongs to:

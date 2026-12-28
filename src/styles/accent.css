@@ -1,0 +1,57 @@
+/* The design's accent colours, plus the same rules for markup that differs from the design's. */
+@import "./prototype/accent.css";
+
+/* The status sits inside its cell here, so its dot needs a gap of its own. */
+.ix-r .acc-on::before,
+.ix-r .acc-off::before {
+  margin-right: 6px;
+}
+.acc-off.red::before {
+  background: var(--risk-c);
+}
+
+/* An app's trust: green, amber or red once it is the chosen one. */
+.apx-hd .seg button::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c9cbd1;
+}
+.apx-hd .seg button:nth-child(1)[aria-pressed="true"]::before {
+  background: var(--ok);
+}
+.apx-hd .seg button:nth-child(2)[aria-pressed="true"]::before {
+  background: var(--warn);
+}
+.apx-hd .seg button:nth-child(3)[aria-pressed="true"]::before {
+  background: var(--risk-c);
+}
+
+/* The Observability map draws its counts and its intents its own way. */
+.obs-n:not(.o) {
+  border-color: transparent;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+.obs-n.lit {
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+/* Home's Custom menu: all time, while the page shows it. */
+.cal .presets button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+/* The Users cards keep the widths they had while they shared the Agents cards' rule. */
+@media (max-width: 1500px) {
+  .usr-main .fr {
+    grid-template-columns: minmax(0, 17fr) minmax(0, 24fr) minmax(0, 21fr);
+  }
+  .usr-main .fr > .fr-m {
+    grid-column: auto;
+  }
+}

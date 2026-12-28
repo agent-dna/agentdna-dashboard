@@ -43,7 +43,7 @@ export function ReportFact({ children }: { children: ReactNode }) {
   return <span>{children}</span>;
 }
 
-/** "↑ 2% vs previous 30 days". A rise is red: use it for numbers that should go down. */
+/** "↑ 2% vs previous 30 days". A rise is red and a fall green: use it for numbers that should go down. */
 export function Trend({
   current,
   previous,
@@ -55,7 +55,7 @@ export function Trend({
 }) {
   const change = previous ? Math.round((current / previous - 1) * 100) : 0;
   return (
-    <em className={cn(change > 0 && "red") || undefined}>
+    <em className={cn(change > 0 && "red", change < 0 && "acc-ok") || undefined}>
       {change === 0 ? "No change" : `${change > 0 ? "↑" : "↓"} ${Math.abs(change)}%`}{" "}
       <i>vs {period}</i>
     </em>

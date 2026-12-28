@@ -19,7 +19,7 @@ const dot = (fill: string, mark: ReactNode) => (
 
 const marks: Record<CheckResult | "run", ReactNode> = {
   ok: dot(
-    "#3c3f46",
+    "#2a8a5c",
     <path
       d="M5 8.3l2 2 4-4.3"
       fill="none"
@@ -52,11 +52,11 @@ const marks: Record<CheckResult | "run", ReactNode> = {
         cy="8"
         r="6.4"
         fill="#fff"
-        stroke="#9599a0"
+        stroke="#c2650f"
         strokeWidth="1.2"
         strokeDasharray="2.4 1.9"
       />
-      <path d="M5.6 8h4.8" stroke="#6b6f76" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M5.6 8h4.8" stroke="#c2650f" strokeWidth="1.4" strokeLinecap="round" />
     </>
   ),
   skip: <circle cx="8" cy="8" r="6.4" fill="#fff" stroke="#c9cbd1" strokeWidth="1.2" />,
@@ -293,5 +293,5 @@ export function checksOutcome({ items }: HopChecks, step: number | null) {
   if (failed) return { className: "r", text: `Failed · ${failed.name}` };
   const warned = items.find((item) => item.result === "warn");
   if (warned) return { className: "w", text: `Passed · ${warned.name} warning` };
-  return { className: undefined, text: "Passed" };
+  return { className: "g", text: "Passed" };
 }

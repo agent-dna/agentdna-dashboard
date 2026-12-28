@@ -488,7 +488,7 @@ function CredentialsTable({
       header: "Status",
       width: "124px",
       cell: ({ status }) => (
-        <span className={status === "active" ? undefined : "red"}>
+        <span className={status === "active" ? "acc-on" : "acc-off red"}>
           {credentialStatuses[status]}
         </span>
       ),

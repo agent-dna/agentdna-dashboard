@@ -124,7 +124,7 @@ function RateMove({ rate, previous, period }: { rate: number; previous: number; 
 
   const isUp = rate > previous;
   return (
-    <em className={isUp ? "red" : undefined} title={`Change: Against the ${period}`}>
+    <em className={isUp ? "red" : "acc-ok"} title={`Change: Against the ${period}`}>
       <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
         <path d={isUp ? "M6 18 18 6M8 6h10v10" : "M6 6l12 12M18 8v10H8"} />
       </svg>

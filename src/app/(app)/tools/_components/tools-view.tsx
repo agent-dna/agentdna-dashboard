@@ -6,7 +6,13 @@ import { useMemo } from "react";
 import { CodeBadge } from "@/components/ix/badge";
 import { DataGrid, type GridColumn } from "@/components/ix/grid/data-grid";
 import { type GridSort, optionsOf, type PropMap, type SortMap } from "@/components/ix/grid/model";
-import { Report, ReportCard, ReportFact, Trend } from "@/components/report/report-card";
+import {
+  CheckSwatch,
+  Report,
+  ReportCard,
+  ReportFact,
+  Trend,
+} from "@/components/report/report-card";
 import { shortNumber } from "@/components/report/trend-scale";
 import { AppLogo, shortAppName } from "@/components/ui/app-logo";
 import { Icon } from "@/components/ui/icon";
@@ -267,6 +273,7 @@ export function ToolsView({ list, range }: { list: ToolList; range: RangeKey }) 
           {splitKeys.map((key, index) =>
             key === "other" && !byCheck.other ? null : (
               <ReportFact key={key}>
+                <CheckSwatch check={key === "other" ? null : key} />
                 <b>{shares[index]}</b>
                 {splitLabels[key]}
               </ReportFact>

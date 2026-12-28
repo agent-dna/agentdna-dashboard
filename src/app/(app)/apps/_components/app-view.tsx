@@ -119,7 +119,14 @@ function columnsFor(
       header: "Status",
       width: "116px",
       cell: ({ status }) => (
-        <span className={cn(status === "compromised" && "red")}>{statuses[status]}</span>
+        <span
+          className={cn(
+            status === "active" ? "acc-on" : "acc-off",
+            status === "compromised" && "red",
+          )}
+        >
+          {statuses[status]}
+        </span>
       ),
     },
     {

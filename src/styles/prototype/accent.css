@@ -1,0 +1,45 @@
+/* AgentDNA · Accent (loaded last). One accent, the indigo of the logo, on about 1% of a screen and only on its main elements:
+   1 where you are, 2 who or what the page is about, 3 the one main chart, 4 the one main action.
+   Next to it, small marks say how things went (5): green passed or on, amber a warning, red stopped. Only the mark is coloured, never the text around it.
+   Everything else stays grey. */
+
+/* 1 · Where you are: the current menu icon and the line under the selected tab */
+.nav[aria-current="page"] svg.i { color: var(--primary); }
+.tab[aria-selected="true"]::after, .obs-tabs [role="tab"][aria-selected="true"]::after { background: var(--primary); }
+.in-tl .i-tabs button.on { border-bottom-color: var(--primary) !important; }
+.ix-tabs button[aria-selected="true"], .ag-main .apx-side .ix-tabs button[aria-selected="true"] { border-bottom-color: var(--primary); }
+
+/* 2 · Who or what the page is about: the header tile, the people on Users, the app and the node you picked */
+.ag-main .prf-id .tile.lg { background: var(--primary-soft); color: var(--primary-ink); box-shadow: none; }
+.usr-main .fa-who .ag-av { background: var(--primary-soft); color: var(--primary-ink); }
+.apx-row[aria-selected="true"], .apx-row[aria-selected="true"]:hover { background: var(--primary-soft); } .apx-row[aria-selected="true"] .v { font-weight: 600; color: var(--primary-ink); }
+.obc.sel, .obs-ix button[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(94, 106, 210, .16); }
+
+/* 3 · The one main chart. Observability: the picked path and its counts. A user: the agents and apps used together, in all six styles */
+.obs-ln path.lit { stroke: var(--primary); } .obs-bb span:not(.o) { border-color: transparent; background: var(--primary-soft); color: var(--primary-ink); } .obs-bb span.lit { border-color: var(--primary); color: var(--primary-ink); }
+.usr-qc:not(.none) { background: rgba(94, 106, 210, var(--a)); }
+.usr-mb i { background: var(--primary); }
+.usr-rr { background: linear-gradient(var(--primary), var(--primary)) 0 100% / var(--w) 3px no-repeat, linear-gradient(#ededf0, #ededf0) 0 100% / 100% 3px no-repeat, #fafafb; }
+.usr-cb .usr-fl:not(.usr-hb) .usr-ff path { fill: var(--primary); }
+.usr-hd { background: var(--primary); } .usr-cb.hi .usr-hb .usr-ff path.lit { stroke: var(--primary); }
+.usr-kr { gap: 2px; } .usr-kr .usr-cn { padding: 0 8px 0 6px; border-radius: 6px; background: var(--primary-soft); } .usr-kr .usr-cn svg.i { color: var(--primary-ink); } .usr-kf path { stroke: var(--primary); }
+
+/* 4 · The one main action. Approve is already filled; on an intent it is Mark reviewed, until it is done */
+.in-det .mk.acc-do, .in-dh .acts .mk.acc-do { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; } .in-det .mk.acc-do:hover, .in-dh .acts .mk.acc-do:hover { background: var(--primary-hover) !important; } .mk.acc-do img { filter: brightness(0) invert(1); }
+
+/* 5 · How it went. The same three colours as the Successful, Warning and Blocked labels, on the mark only */
+:root { --ok: #2a8a5c; --ok-soft: #f3faf6; --warn: #c2650f; }
+svg.i.acc-ok, .plist .ph svg.i.acc-ok, .sp-pol .ph svg.i.acc-ok { color: var(--ok); } svg.i.acc-no, .plist .ph svg.i.acc-no, .sp-pol .ph svg.i.acc-no { color: var(--risk-c); }
+/* an intent: each check, its card, its bar, and a person on the canvas in the same indigo as on Users */
+.ck-p .ck-bar i.ok, .nc-tl.d-ok i { background: var(--ok); } .ck-p .ck-bar i.quiet { background: var(--warn); } .nc-tl.d-quiet i { box-shadow: inset 0 0 0 1.2px var(--warn); }
+.in-tl .legs b.i-warn { color: var(--warn); } .nc-xh span.g { color: var(--ok); font-weight: 500; }
+.nc.k-person .nc-h .ic, .obc.ku .obs-ti { background: var(--primary-soft); border-color: transparent; } .obc.ku .obs-ti { color: var(--primary-ink); }
+/* a tool: ticks and warnings in the table */
+.ag-main .gx .ix-r .tl-v.ok svg.i { color: var(--ok); } .ag-main .gx .ix-r .tl-v.warn svg.i, .ag-main .apv-no svg.i, .ag-main .gx .ix-r .apv-no svg.i { color: var(--warn); }
+@media (max-width: 1360px) { .tl-main .fr-m .sb:has(.tb-sw) { gap: 8px; } .tl-main .fr-m .sb:has(.tb-sw) > span { gap: 3px; } }
+/* a trend that went down, a policy that works */
+.fr-m p em.acc-ok, .fp-sum .rt em.acc-ok { color: var(--ok); } .fp-tb em.acc-ok { background: var(--ok-soft); color: var(--ok); } .fp-th .ico.acc-ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+/* a credential in use, an app you trust */
+.acc-on::before, .acc-off::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); } .ix-r > .acc-on, .ix-r > .acc-off { gap: 6px; } .acc-off::before { background: #c9cbd1; }
+.apx-hd .seg button[data-apx="trust"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #c9cbd1; } .apx-hd .seg button[data-k="1"][aria-pressed="true"]::before { background: var(--ok); } .apx-hd .seg button[data-k="0"][aria-pressed="true"]::before { background: var(--risk-c); }
+.btn.done:not(.dark) svg.i { color: var(--ok); }

@@ -163,9 +163,9 @@ function tagsOf(hop: Hop): FlowHop["tags"] {
   else if (hop.status === "rejected") tags.push({ icon: "ban", text: "Rejected" });
   else if (hop.checks.some((check) => check.status === "failed"))
     tags.push({ icon: "ban", text: "Check failed" });
-  else if (hop.kind === "check") tags.push({ icon: "check", text: "Allowed" });
-  if (hop.warning) tags.push({ icon: "alert12", text: `Warning · ${hop.warning}` });
-  if (tags.length === 0) tags.push({ icon: "check", text: "No issues" });
+  else if (hop.kind === "check") tags.push({ icon: "check-green", text: "Allowed" });
+  if (hop.warning) tags.push({ icon: "alert12-amber", text: `Warning · ${hop.warning}` });
+  if (tags.length === 0) tags.push({ icon: "check-green", text: "No issues" });
 
   const credential = hop.evidence.find((entry) => entry.credential);
   if (credential) tags.push({ icon: "key-grey", text: credential.method });

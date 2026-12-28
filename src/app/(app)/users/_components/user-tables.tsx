@@ -460,7 +460,7 @@ const credentialSorts: SortMap<Credential> = {
 };
 
 const credentialStatuses = {
-  active: "Active",
+  active: <span className="acc-on">Active</span>,
   flagged: <Badge tone="warning">Flagged</Badge>,
   compromised: <Badge tone="blocked">Compromised</Badge>,
 } as const;

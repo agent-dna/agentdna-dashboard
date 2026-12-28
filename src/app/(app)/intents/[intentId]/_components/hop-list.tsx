@@ -80,7 +80,7 @@ function Resources({ flow }: { flow: IntentFlow }) {
             <span>{resource.detail}</span>
           </span>
           <span className="ok">
-            {resource.trust === "Trusted" ? <AssetIcon name="check13" size={13} /> : null}
+            {resource.trust === "Trusted" ? <AssetIcon name="check13-green" size={13} /> : null}
             {resource.trust}
           </span>
         </div>
@@ -198,7 +198,7 @@ function Chain({ flow, playback, dispatch, timeAt, formatTime }: HopListProps) {
                 title={`Open hop ${warnings.hop}`}
                 onClick={() => openHop(warnings.hop)}
               >
-                <AssetIcon name="alert12" size={12} />
+                <AssetIcon name="alert12-amber" size={12} />
                 {warnings.count} {warnings.count === 1 ? "warning" : "warnings"}
               </button>
             ) : null}
@@ -273,7 +273,10 @@ function Chain({ flow, playback, dispatch, timeAt, formatTime }: HopListProps) {
             className={cn("in-jump", notice.tone === "warning" && "wj", jump === "up" && "up")}
             onClick={() => openHop(notice.hop)}
           >
-            <AssetIcon name={notice.tone === "warning" ? "alert12" : "shieldx-red"} size={13} />
+            <AssetIcon
+              name={notice.tone === "warning" ? "alert12-amber" : "shieldx-red"}
+              size={13}
+            />
             <b>{notice.title}</b>
             <Icon family="ix-i" name="arrowD" />
           </button>

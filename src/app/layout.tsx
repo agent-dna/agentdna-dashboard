@@ -16,6 +16,7 @@ import "@/styles/prototype/apps.css"; // .apx-*
 import "@/styles/prototype/users.css"; // .us-*
 import "@/styles/prototype/incidents.css"; // .icd-*
 import "@/styles/prototype/workflow.css"; // .obs-* (Observability)
+import "@/styles/accent.css"; // the one accent colour, and green, amber and red marks
 import "@/styles/fonts.css"; // maps the prototype's font names to the next/font variables below
 
 // The prototype's CSS names Inter, Geist Mono and Roboto Mono; `styles/fonts.css` points it here.

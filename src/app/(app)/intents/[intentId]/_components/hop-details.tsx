@@ -113,7 +113,7 @@ function NoticeBox({ notice, onOpenHop }: { notice: Notice; onOpenHop: (hop: num
   return (
     <div className={cn("i-inc", tone === "warning" && "wbox")}>
       <p className="ih">
-        <AssetIcon name={tone === "warning" ? "alert12" : "shieldx-red"} size={14} />
+        <AssetIcon name={tone === "warning" ? "alert12-amber" : "shieldx-red"} size={14} />
         {title}
       </p>
       <p className="i-it wrap-anywhere">{text}</p>

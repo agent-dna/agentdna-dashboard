@@ -18,6 +18,7 @@ import {
 } from "@/lib/intent-page/playback";
 import { agentsHref } from "@/lib/routes";
 import { useHydrated } from "@/lib/use-hydrated";
+import { cn } from "@/lib/utils";
 
 import { FlowCanvas } from "./flow-canvas";
 import type { TimeText } from "./hop-details";
@@ -54,7 +55,11 @@ function downloadJson(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const resultIcons = { blocked: "ban", warning: "alert12", successful: "check" } as const;
+const resultIcons = {
+  blocked: "ban",
+  warning: "alert12-amber",
+  successful: "check-green",
+} as const;
 
 export function IntentView({
   flow,
@@ -171,14 +176,19 @@ export function IntentView({
               </button>
             )}
             <span className="i-pill">
-              <AssetIcon name={isReviewed ? "check" : "dashed"} size={12} />
+              <AssetIcon name={isReviewed ? "check-green" : "dashed"} size={12} />
               {isReviewed ? "Reviewed" : "Not reviewed"}
             </span>
           </>
         }
         actions={
           <>
-            <button type="button" className="mk" disabled={isSaving} onClick={toggleReviewed}>
+            <button
+              type="button"
+              className={cn("mk", !isReviewed && "acc-do")}
+              disabled={isSaving}
+              onClick={toggleReviewed}
+            >
               <AssetIcon name="check" size={12} />
               {isReviewed ? "Undo review" : "Mark reviewed"}
             </button>

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 export const assetIconNames = [
   "agent",
   "alert",
+  "alert12-amber",
   "alert12",
   "alert13-dark",
   "app14",
@@ -17,7 +18,9 @@ export const assetIconNames = [
   "bot14",
   "box",
   "cd-red",
+  "check-green",
   "check",
+  "check13-green",
   "check13",
   "cl",
   "cl13",

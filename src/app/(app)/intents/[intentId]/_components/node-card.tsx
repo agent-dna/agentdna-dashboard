@@ -74,6 +74,7 @@ export function NodeCard({
     <div
       className={cn(
         "in-node nc",
+        `k-${node.kind}`,
         isOn && "on",
         isSelected && "sel",
         isDim && "dim",
