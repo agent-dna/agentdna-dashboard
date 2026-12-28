@@ -32,8 +32,9 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   cacheComponents: true,
   partialPrefetching: true,
-  // Policy files can be 1 MB, which is also the default limit for the whole request.
-  experimental: { serverActions: { bodySizeLimit: "2mb" } },
+  // Policy files can be 10 MB, and the rest of the request needs some room on top.
+  // Requests also pass through `src/proxy.ts`, which cuts off larger bodies without an error.
+  experimental: { serverActions: { bodySizeLimit: "12mb" }, proxyClientMaxBodySize: "12mb" },
   images: {
     formats: ["image/avif", "image/webp"],
     // Add allowed external image hosts here, e.g.

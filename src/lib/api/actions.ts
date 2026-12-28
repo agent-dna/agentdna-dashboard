@@ -83,12 +83,13 @@ export async function setUserActive(email: string, isActive: boolean) {
   );
 }
 
-const MAX_POLICY_BYTES = 1024 * 1024;
+/** Keep the request limits in `next.config.ts` above this. */
+const MAX_POLICY_BYTES = 10 * 1024 * 1024;
 
 export async function uploadAgentPolicy(agentDID: string, file: File): Promise<ChangeResult> {
   const policy = z.instanceof(File).parse(file);
   if (!/\.(md|txt)$/i.test(policy.name)) return "Choose a .md or .txt file.";
-  if (policy.size > MAX_POLICY_BYTES) return "The file is larger than 1 MB.";
+  if (policy.size > MAX_POLICY_BYTES) return "The file is larger than 10 MB.";
   const form = new FormData();
   form.set("agentDID", id.parse(agentDID));
   form.set("file", policy);
