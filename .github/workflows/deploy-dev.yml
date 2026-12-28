@@ -1,0 +1,69 @@
+name: Deploy dev
+
+on:
+  push:
+    branches: [v1]
+
+# One deploy at a time. A running deploy finishes; of the pushes waiting behind it, only the newest runs.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  checks:
+    name: Lint, typecheck, test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm validate
+
+  deploy:
+    name: Deploy to the dev VM
+    runs-on: ubuntu-latest
+    needs: [checks]
+    timeout-minutes: 20
+    env:
+      VM: root@dashboard-dev.agentdna.io
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_APP_URL: https://dashboard-dev.agentdna.io
+      - run: tar -czf "$RUNNER_TEMP/build.tar.gz" -C .next/standalone .
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEV_VM_SSH_KEY }}
+          HOST_KEY: ${{ vars.DEV_VM_HOST_KEY }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$HOST_KEY" ]; then
+            echo "::error::Set the DEV_VM_SSH_KEY secret and the DEV_VM_HOST_KEY variable (see README)"
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519)
+          printf '%s %s\n' "${VM#*@}" "$HOST_KEY" > ~/.ssh/known_hosts
+
+      - name: Copy the build and restart the app
+        run: |
+          archive="/tmp/agentdna-dashboard-$GITHUB_SHA.tar.gz"
+          scp "$RUNNER_TEMP/build.tar.gz" "$VM:$archive"
+          ssh -o ServerAliveInterval=15 "$VM" "bash -s -- $archive" < scripts/deploy-dev.sh

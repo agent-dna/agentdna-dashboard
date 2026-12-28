@@ -208,6 +208,20 @@ docker run -p 3000:3000 agentdna-fe
 Multi-stage build on `node:22-alpine`. The image runs the standalone server as a non-root user and has a `HEALTHCHECK` on `/api/health`.
 Pass `NEXT_PUBLIC_*` values as build args. Pass server secrets as runtime env vars (`-e` / your orchestrator). Never bake them into the image.
 
+### Dev VM
+
+Every push to `v1` runs [`deploy-dev.yml`](.github/workflows/deploy-dev.yml). If lint, typecheck, format check and unit
+tests pass, it builds the app on GitHub, copies it to the dev VM and restarts the PM2 process `agentdna-dashboard-v2`,
+which serves https://dashboard-dev.agentdna.io. [`deploy-dev.sh`](scripts/deploy-dev.sh) does the VM part: if the new
+build doesn't answer, it puts the previous one back and the run fails.
+
+It needs two settings in GitHub (Settings → Secrets and variables → Actions):
+
+- Secret `DEV_VM_SSH_KEY`: private key that can sign in to the VM as `root`.
+- Variable `DEV_VM_HOST_KEY`: the VM's public host key, `ssh-ed25519 AAAA…`.
+
+Server env vars stay on the VM, in PM2 or in `.env` files next to the running build; deploys keep them.
+
 ### Vercel
 
 Works out of the box. Set the environment variables in the project settings.
