@@ -7,13 +7,21 @@ import { getActivityGraph } from "@/lib/api/activity";
 import { getApps } from "@/lib/api/apps";
 import { apiGet } from "@/lib/api/client";
 import { type ErrorCode, toErrorCodes, toIncident } from "@/lib/api/incidents";
-import { getIntentsSince } from "@/lib/api/intents";
+import { getIntentList, getIntentsSince } from "@/lib/api/intents";
 import { getNow } from "@/lib/api/now";
 import { getAgentRecords } from "@/lib/api/registry";
 import { getThreatsSince, type Threat } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
 import { formatCount } from "@/lib/format";
-import { countPerSlot, type Period, slotLabels, timesOf } from "@/lib/ranges";
+import {
+  allTimeOf,
+  countPerSlot,
+  isAllTime,
+  type Period,
+  type PeriodTimes,
+  slotLabels,
+  timesOf,
+} from "@/lib/ranges";
 
 export type HomeIncident = {
   id: string;
@@ -39,8 +47,8 @@ export type EntityCounts = {
 export type HomeSignal = {
   check: CheckKey | null;
   value: number;
-  /** `value` one period earlier. */
-  previous: number;
+  /** `value` one period earlier. `null` for all time. */
+  previous: number | null;
   /** One per entry in `axis`. */
   points: number[];
 };
@@ -70,14 +78,14 @@ const ROWS_PER_CATEGORY = 12;
 /** Everything Home shows for a period. */
 export async function getHomeReport(period: Period): Promise<ApiResult<HomeReport>> {
   const now = await getNow();
-  const times = timesOf(period, now);
-  const isIn = (time: number) => time >= times.start && time < times.end;
+  // `null` for all time: when it starts depends on the incidents.
+  const days = isAllTime(period) ? null : timesOf(period, now);
   const [threats, intents, agents, apps, graph] = await Promise.all([
-    getThreatsSince(times.previousStart),
-    getIntentsSince("all", times.start),
+    getThreatsSince(days ? days.previousStart : 0),
+    getIntentCounts(days),
     getAgentRecords(),
     getAppCounts(period),
-    // The activity endpoints only know the preset ranges.
+    // The activity endpoints don't take dates.
     "range" in period ? getActivityGraph(period.range) : null,
   ]);
   if (!threats.ok) return threats;
@@ -85,10 +93,14 @@ export async function getHomeReport(period: Period): Promise<ApiResult<HomeRepor
   if (!agents.ok) return agents;
   if (!apps.ok) return apps;
 
-  const current = threats.data.items.filter(({ time }) => isIn(time));
+  const times =
+    days ??
+    allTimeOf(
+      threats.data.items.map(({ time }) => time),
+      now,
+    );
+  const current = threats.data.items.filter(({ time }) => time >= times.start && time < times.end);
   const before = threats.data.items.filter(({ time }) => time < times.start);
-  const started = intents.data.items.filter(({ startedAt }) => isIn(Date.parse(startedAt)));
-  const withIncident = started.filter(({ threatDetected }) => threatDetected).length;
   const codes = toErrorCodes(current);
   const labels = slotLabels(times);
   const touched = new Set(current.flatMap(({ from, to }) => [from.did, to.did]));
@@ -97,7 +109,7 @@ export async function getHomeReport(period: Period): Promise<ApiResult<HomeRepor
     ok: true,
     receivedAt: now,
     data: {
-      intents: { successful: started.length - withIncident, withIncident },
+      intents: intents.data,
       incidents: current.length,
       incidentCategories: codes
         .slice(0, CATEGORIES)
@@ -118,7 +130,7 @@ export async function getHomeReport(period: Period): Promise<ApiResult<HomeRepor
         return {
           check,
           value: own.length,
-          previous: before.filter((threat) => threat.check === check).length,
+          previous: days && before.filter((threat) => threat.check === check).length,
           points: countPerSlot(
             times,
             own.map(({ time }) => time),
@@ -131,16 +143,38 @@ export async function getHomeReport(period: Period): Promise<ApiResult<HomeRepor
   };
 }
 
+async function getIntentCounts(
+  times: PeriodTimes | null,
+): Promise<ApiResult<HomeReport["intents"]>> {
+  if (!times) {
+    // The API counts these itself. The list can be longer than we load.
+    const list = await getIntentList({ page: 1, filter: "all" });
+    if (!list.ok) return list;
+    const { safe, threats } = list.data.counts;
+    return { ...list, data: { successful: safe, withIncident: threats } };
+  }
+  const intents = await getIntentsSince("all", times.start);
+  if (!intents.ok) return intents;
+  const started = intents.data.items.filter(({ startedAt }) => Date.parse(startedAt) < times.end);
+  const withIncident = started.filter(({ threatDetected }) => threatDetected).length;
+  return { ...intents, data: { successful: started.length - withIncident, withIncident } };
+}
+
 const metricsSchema = z.object({
   report: z.object({
     apps: z.object({ total: z.number(), active: z.number(), withIncident: z.number() }),
   }),
 });
 
-/** An API without `report` in `/home-metrics` can still tell how many apps there are. */
+/**
+ * `/home-metrics` has no all time, and an older API has no `report` in it. The list can still tell how
+ * many apps there are: every one that was ever called.
+ */
 async function getAppCounts(period: Period): Promise<ApiResult<EntityCounts>> {
-  const metrics = await apiGet("/home-metrics", period, metricsSchema, { isOptional: true });
-  if (metrics.ok) return { ...metrics, data: metrics.data.report.apps };
+  if (!isAllTime(period)) {
+    const metrics = await apiGet("/home-metrics", period, metricsSchema, { isOptional: true });
+    if (metrics.ok) return { ...metrics, data: metrics.data.report.apps };
+  }
   const apps = await getApps();
   return apps.ok
     ? { ...apps, data: { active: null, total: apps.data.length, withIncident: null } }

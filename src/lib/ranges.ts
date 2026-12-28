@@ -22,8 +22,12 @@ export const agentRangeSearchSchema = z.object({ range: z.enum(agentRangeKeys).c
 export const agentRangeLabels: Record<AgentRangeKey, { current: string; previous: string | null }> =
   { ...rangeLabels, all: { current: "all time", previous: null } };
 
-/** Home also takes a range of days. */
-export type Period = { range: RangeKey } | { from: IsoDay; to: IsoDay };
+/** Home also takes all time and a range of days. */
+type LimitedPeriod = { range: RangeKey } | { from: IsoDay; to: IsoDay };
+export type Period = LimitedPeriod | { range: "all" };
+
+export const isAllTime = (period: Period): period is { range: "all" } =>
+  "range" in period && period.range === "all";
 
 export const MAX_PERIOD_DAYS = 90;
 const DAY_MS = 86_400_000;
@@ -44,21 +48,21 @@ export function periodProblem(from: string, to: string) {
   if (daysBetween(from, to) > MAX_PERIOD_DAYS) return `Pick ${MAX_PERIOD_DAYS} days or fewer.`;
 }
 
-/** Home's period from the URL. Anything unusable falls back to the last 24 hours. */
+/** Home's period from the URL. Anything unusable falls back to all time. */
 export function parsePeriod(params: Record<string, string | string[] | undefined>): Period {
   const { from, to } = params;
   if (isIsoDay(from) && isIsoDay(to) && !periodProblem(from, to)) return { from, to };
-  return { range: z.enum(rangeKeys).catch("24h").parse(params.range) };
+  return { range: z.enum(agentRangeKeys).catch("all").parse(params.range) };
 }
 
 /** "12 Nov" */
 export const formatDay = (day: IsoDay) =>
   new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-/** "in the last 7 days", "from 12 Nov – 26 Nov" */
+/** "in the last 7 days", "all time", "from 12 Nov – 26 Nov" */
 export const periodLabel = (period: Period) =>
   "range" in period
-    ? rangeLabels[period.range].current
+    ? agentRangeLabels[period.range].current
     : `from ${formatDay(period.from)} – ${formatDay(period.to)}`;
 
 /** The times a period covers, in epoch ms, and its hours or days for charts, oldest first. */
@@ -71,7 +75,8 @@ export type PeriodTimes = {
   slots: number[];
 };
 
-export function timesOf(period: Period, now: number): PeriodTimes {
+/** All time depends on what there is: see `allTimeOf`. */
+export function timesOf(period: LimitedPeriod, now: number): PeriodTimes {
   const [start, end] =
     "range" in period
       ? [now - rangeDays[period.range] * DAY_MS, now]

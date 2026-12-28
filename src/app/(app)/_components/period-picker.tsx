@@ -8,17 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Segmented } from "@/components/ui/segmented";
 import { isTyping } from "@/components/workspace/shortcuts-handler";
-import { formatDay, isIsoDay, type Period, periodProblem } from "@/lib/ranges";
+import { formatDay, isAllTime, isIsoDay, type Period, periodProblem } from "@/lib/ranges";
 import { homeHref, type IsoDay, rangeKeys } from "@/lib/routes";
 
 const options = rangeKeys.map((value) => ({ value, label: value }));
 
-/** 24h / 7d / 30d, or two dates. Kept in the URL. The keys 1, 2 and 3 pick a preset. */
+/** 24h / 7d / 30d, or under Custom all time or two dates. Kept in the URL. The keys 1, 2 and 3 pick a preset. */
 export function PeriodPicker({ period, now }: { period: Period; now: number | undefined }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(period);
   const custom = "from" in shown ? shown : null;
+  const isAll = isAllTime(shown);
 
   const change = (next: Period) =>
     startTransition(() => {
@@ -41,16 +42,17 @@ export function PeriodPicker({ period, now }: { period: Period; now: number | un
     <Segmented
       label="Date range"
       options={options}
-      value={"range" in shown ? shown.range : null}
+      value={"range" in shown && shown.range !== "all" ? shown.range : null}
       onChange={(range) => change({ range })}
     >
       <MenuButton
         menuLabel="Custom date range"
         align="right"
-        aria-pressed={custom !== null}
+        aria-pressed={isAll || custom !== null}
         content={(close) => (
           <CustomPeriod
             initial={custom}
+            isAll={isAll}
             now={now}
             onCancel={close}
             onApply={(next) => {
@@ -61,7 +63,11 @@ export function PeriodPicker({ period, now }: { period: Period; now: number | un
         )}
       >
         <Icon name="calendar" />
-        {custom ? `${formatDay(custom.from)} – ${formatDay(custom.to)}` : "Custom"}
+        {isAll
+          ? "All time"
+          : custom
+            ? `${formatDay(custom.from)} – ${formatDay(custom.to)}`
+            : "Custom"}
       </MenuButton>
     </Segmented>
   );
@@ -74,11 +80,14 @@ const daysBefore = (day: string, days: number) => toIsoDay(Date.parse(day) - day
 
 function CustomPeriod({
   initial,
+  isAll,
   now,
   onApply,
   onCancel,
 }: {
   initial: { from: IsoDay; to: IsoDay } | null;
+  /** All time is what the page shows now. */
+  isAll: boolean;
   /** When the data was loaded, so the page and its sample data agree on "today". */
   now: number | undefined;
   onApply: (period: Period) => void;
@@ -114,6 +123,9 @@ function CustomPeriod({
       }}
     >
       <div className="presets">
+        <button type="button" aria-pressed={isAll} onClick={() => onApply({ range: "all" })}>
+          All time
+        </button>
         {presets.map((preset) => (
           <button
             key={preset.label}

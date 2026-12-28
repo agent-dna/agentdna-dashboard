@@ -11,7 +11,7 @@ import type { IntentFilter } from "@/lib/api/intents";
 /** Preset date ranges. */
 export const rangeKeys = ["24h", "7d", "30d"] as const;
 export type RangeKey = (typeof rangeKeys)[number];
-/** The page of one agent also has all time, which has no period before it to compare with. */
+/** Home and the page of one agent also have all time, which has no period before it to compare with. */
 export const agentRangeKeys = [...rangeKeys, "all"] as const;
 export type AgentRangeKey = (typeof agentRangeKeys)[number];
 /** The range for a page without all time. That page then uses its default. */
@@ -26,7 +26,8 @@ export type IsoDay = `${number}-${number}-${number}`;
 
 export type HomeQuery =
   | {
-      range?: RangeKey;
+      /** All time when left out. */
+      range?: AgentRangeKey;
       from?: never;
       to?: never;
       /** `incidents`: the Agents card opens in "Most incidents" mode (saved view). */
@@ -73,7 +74,8 @@ function href(path: string, params: Params = {}): Route {
 const segment = (id: string) => encodeURIComponent(id);
 
 export function homeHref(query: HomeQuery = {}): Route {
-  return href("/", { range: query.range, from: query.from, to: query.to, agents: query.agents });
+  const range = query.range && presetRange(query.range);
+  return href("/", { range, from: query.from, to: query.to, agents: query.agents });
 }
 
 export function intentsHref(query: IntentsQuery = {}): Route {

@@ -9,8 +9,6 @@ import type { HomeReport } from "@/lib/api/home";
 import { formatNumber, percentOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Signal = HomeReport["signals"][number];
-
 /** Incidents by the check that raised them, as lines on one axis. Pointing at a number brings out its line. */
 export function RiskSignals({
   report,
@@ -19,8 +17,8 @@ export function RiskSignals({
 }: {
   report: HomeReport;
   label: string;
-  /** What the numbers are compared with. */
-  previous: string;
+  /** What the numbers are compared with. `null`: nothing. */
+  previous: string | null;
 }) {
   const { signals, axis, pointLabels } = report;
   const [hovered, setHovered] = useState<number | null>(null);
@@ -31,7 +29,8 @@ export function RiskSignals({
       <div className="head">
         <span className="card-title">Risk signals</span>
         <span className="ml-rng">
-          {label} · change vs {previous}
+          {label}
+          {previous ? ` · change vs ${previous}` : null}
         </span>
       </div>
       <div className="ml-keys" onPointerLeave={() => setHovered(null)}>
@@ -56,7 +55,9 @@ export function RiskSignals({
               <span className="ml-v">
                 <b>{formatNumber(signal.value)}</b>
                 <span>{signal.value === 1 ? "incident" : "incidents"}</span>
-                <Change signal={signal} comparedWith={previous} />
+                {previous === null || signal.previous === null ? null : (
+                  <Change value={signal.value} before={signal.previous} comparedWith={previous} />
+                )}
               </span>
             </button>
           );
@@ -92,16 +93,24 @@ export function RiskSignals({
   );
 }
 
-function Change({ signal, comparedWith }: { signal: Signal; comparedWith: string }) {
-  const change = signal.value - signal.previous;
-  const percent = Math.abs(percentOf(change, signal.previous));
+function Change({
+  value,
+  before,
+  comparedWith,
+}: {
+  value: number;
+  before: number;
+  comparedWith: string;
+}) {
+  const change = value - before;
+  const percent = Math.abs(percentOf(change, before));
   return (
     <span
       className={cn("ml-d", change > 0 && "up", change < 0 && "down")}
       title={`vs ${comparedWith}`}
     >
       {change ? `${change > 0 ? "+" : "−"}${formatNumber(Math.abs(change))}` : "No change"}
-      {change && signal.previous ? ` · ${percent.toFixed(1)}%` : null}
+      {change && before ? ` · ${percent.toFixed(1)}%` : null}
     </span>
   );
 }

@@ -14,6 +14,7 @@ import {
 describe("homeHref", () => {
   it("is / without a range", () => {
     expect(homeHref()).toBe("/");
+    expect(homeHref({ range: "all" })).toBe("/");
   });
 
   it("adds a preset range", () => {

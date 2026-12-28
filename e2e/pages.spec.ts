@@ -36,6 +36,21 @@ for (const { path, heading } of pages) {
   });
 }
 
+test("Home starts with all time, and Custom goes back to it", async ({ page }) => {
+  await page.goto("/");
+  const range = page.getByRole("group", { name: "Date range" });
+  await expect(range.getByRole("button", { name: "All time" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await range.getByRole("button", { name: "7d" }).click();
+  await expect(page).toHaveURL("/?range=7d");
+  await range.getByRole("button", { name: "Custom" }).click();
+  await page.getByRole("button", { name: "All time" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(range.getByRole("button", { name: "All time" })).toBeVisible();
+});
+
 test("⌘K finds a user and opens their page", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Search" }).click();

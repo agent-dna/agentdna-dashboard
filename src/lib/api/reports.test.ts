@@ -75,12 +75,15 @@ const fetchMock = vi.fn<typeof fetch>(async (input) => {
   const url = new URL(String(input));
   const answers: Record<string, () => unknown> = {
     "/threats-list": () => paged("threatsList", threats, url),
-    "/intent-list": () =>
-      paged(
+    "/intent-list": () => ({
+      ...paged(
         "intentsList",
         url.searchParams.get("filter") ? intents.filter((i) => i.threatDetected) : intents,
         url,
       ),
+      // The API's own counts, also of what isn't in the list.
+      counts: { all: 4000, threats: 300, safe: 3700 },
+    }),
     "/top-threats": () => [
       { threat_code: "1001", severity: "Critical" },
       { threat_code: "3407", severity: "High" },
@@ -175,6 +178,23 @@ describe("reports counted from the API's lists", () => {
       ok: true,
       data: { apps: { total: 3, active: null, withIncident: null } },
     });
+  });
+
+  it("shows Home over all time, with nothing to compare it with", async () => {
+    const { getHomeReport } = await import("./home");
+    const result = await getHomeReport({ range: "all" });
+    if (!result.ok) throw new Error(result.error);
+    const { data } = result;
+    expect(data.intents).toEqual({ successful: 3700, withIncident: 300 });
+    expect(data.incidents).toBe(threats.length);
+    expect(data.agents).toMatchObject({ active: 1, total: 7 });
+    expect(data.apps).toEqual({ total: 3, active: null, withIncident: null });
+    const cbac = data.signals.find(({ check }) => check === "cbac");
+    expect(cbac).toMatchObject({ value: 2, previous: null });
+    expect(cbac?.points.reduce((a, b) => a + b)).toBe(2);
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    // It has no all time and would answer without a report.
+    expect(urls.some((url) => url.includes("/home-metrics"))).toBe(false);
   });
 
   it("counts whole days for a custom period", async () => {
