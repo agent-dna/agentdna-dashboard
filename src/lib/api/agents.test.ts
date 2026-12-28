@@ -120,7 +120,6 @@ it("compares the fleet with the period before", () => {
     // Callers that aren't an agent in the list are left out.
     topAgents: [{ id: "finance", incidents: 2, byCheck: { grade: 0, cbac: 1, safe: 0 } }],
   });
-  expect(report.criticalPerSlot.map(({ count }) => count).reduce((a, b) => a + b)).toBe(1);
 });
 
 it("splits an agent's intents and incidents into the range and the period before", () => {

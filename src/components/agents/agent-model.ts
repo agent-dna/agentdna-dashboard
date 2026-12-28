@@ -29,16 +29,11 @@ export const formatDayYear = (time: number | string) =>
 export const formatStamp = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { timeZone: "UTC" });
 
-/**
- * Splits `total` over the parts in whole numbers that add up to it. With `keepSmall`, a part that isn't
- * zero gets at least 1.
- */
-export function shareOut(parts: readonly number[], total: number, keepSmall = false) {
+/** Splits `total` over the parts in whole numbers that add up to it. */
+export function shareOut(parts: readonly number[], total: number) {
   const sum = parts.reduce((a, b) => a + b, 0) || 1;
   const exact = parts.map((part) => (part / sum) * total);
-  const shares = exact.map((value) =>
-    keepSmall && value > 0 ? Math.max(1, Math.floor(value)) : Math.floor(value),
-  );
+  const shares = exact.map((value) => Math.floor(value));
   let left = total - shares.reduce((a, b) => a + b, 0);
   const byRemainder = exact
     .map((value, index) => ({ index, rest: value - Math.floor(value) }))
@@ -47,11 +42,6 @@ export function shareOut(parts: readonly number[], total: number, keepSmall = fa
     if (left <= 0) break;
     shares[index] = (shares[index] ?? 0) + 1;
     left--;
-  }
-  while (left < 0) {
-    const largest = shares.indexOf(Math.max(...shares));
-    shares[largest] = (shares[largest] ?? 0) - 1;
-    left++;
   }
   return shares;
 }

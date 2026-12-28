@@ -6,7 +6,6 @@ const NOW = Date.UTC(2026, 11, 10, 9, 42);
 
 it("shares out whole numbers that add up", () => {
   expect(shareOut([1, 1, 1], 100)).toEqual([34, 33, 33]);
-  expect(shareOut([1, 999, 0], 60, true)).toEqual([1, 59, 0]);
   expect(shareOut([0, 0], 0)).toEqual([0, 0]);
 });
 

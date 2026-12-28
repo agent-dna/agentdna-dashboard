@@ -60,8 +60,6 @@ export type FleetReport = {
   incidents: number;
   bySeverity: SeverityCounts;
   previous: { agents: number; incidents: number; criticalIncidents: number };
-  /** Critical incidents per day, or per hour for 24h, oldest first. */
-  criticalPerSlot: { label: string; count: number }[];
   /** The five agents with the most incidents, by the check that stopped the call. */
   topAgents: {
     id: string;
@@ -130,10 +128,6 @@ export function toFleetReport(
   const before = threats.filter(({ time }) => time < times.start);
   const isCritical = ({ severity }: Threat) => severity === "C";
   const nameOf = new Map(agents.map(({ id, name }) => [id, name]));
-  const counts = countPerSlot(
-    times,
-    current.filter(isCritical).map(({ time }) => time),
-  );
   return {
     incidents: current.length,
     bySeverity: severityCounts(current),
@@ -142,7 +136,6 @@ export function toFleetReport(
       incidents: before.length,
       criticalIncidents: before.filter(isCritical).length,
     },
-    criticalPerSlot: slotLabels(times).map(({ label }, i) => ({ label, count: counts[i] ?? 0 })),
     topAgents: groupThreats(current, ({ from }) => from.did)
       .flatMap(([id, group]) => {
         const name = nameOf.get(id);

@@ -51,6 +51,19 @@ test("Home starts with all time, and Custom goes back to it", async ({ page }) =
   await expect(range.getByRole("button", { name: "All time" })).toBeVisible();
 });
 
+test("the bars on Agents and Incidents lead to an agent and filter the table", async ({ page }) => {
+  await page.goto("/incidents");
+  const code = page.getByRole("button", { name: /^\d{4} .+: Incidents \d/ }).first();
+  await code.hover();
+  await expect(code.locator(".pt-rd")).toBeVisible();
+  await code.click();
+  await expect(page.locator(".nx-chip", { hasText: "Incident code" })).toBeVisible();
+
+  await page.goto("/agents");
+  await page.locator(".tb-r").first().click();
+  await expect(page).toHaveURL(/\/agents\/.+/);
+});
+
 test("⌘K finds a user and opens their page", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Search" }).click();

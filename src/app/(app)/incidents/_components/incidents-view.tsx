@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { CodeBadge, MoreBadge } from "@/components/ix/badge";
 import { DataGrid, type GridColumn } from "@/components/ix/grid/data-grid";
 import type { GridGroup, PropMap, SortMap } from "@/components/ix/grid/model";
+import { RankedBars } from "@/components/report/ranked-bars";
 import {
   CheckSwatch,
   Report,
@@ -324,7 +325,6 @@ function IncidentsReport({
   }));
   const lead = byCheck.reduce((most, item) => (item.count > most.count ? item : most));
   const top = codes.filter((code) => code.count > 0).slice(0, 5);
-  const most = top[0]?.count ?? 1;
 
   return (
     <Report label="Incidents report">
@@ -391,28 +391,28 @@ function IncidentsReport({
           </div>
         </div>
         {top.length ? (
-          <div className="tb-l">
-            {top.map((error) => (
-              <button
-                key={error.code}
-                type="button"
-                className="tb-r"
-                title={`${error.code} ${error.name}: ${formatNumber(error.count)} incidents · ${percent(error.count, total)} of all · ${checkOrOther(error.check).label}`}
-                onClick={() => onCode(error.code)}
-              >
-                <span className="icd-cn">
-                  <CodeBadge severity={error.level}>{error.code}</CodeBadge>
-                  <b>{error.name}</b>
-                </span>
-                <span className="tb-b">
-                  <span className="tb-s" style={{ "--w": (error.count / most).toFixed(4) }}>
-                    <i style={{ flex: 1, background: checkOrOther(error.check).color }} />
+          <RankedBars
+            unit="Incidents"
+            bars={top.map(({ code, name, level, count, check }) => {
+              const { label, color } = checkOrOther(check);
+              return {
+                id: code,
+                title: `${code} ${name}`,
+                head: (
+                  <span className="icd-cn">
+                    <CodeBadge severity={level}>{code}</CodeBadge>
+                    <b>{name}</b>
                   </span>
-                  <span>{formatNumber(error.count)}</span>
-                </span>
-              </button>
-            ))}
-          </div>
+                ),
+                parts: [{ label, count, color }],
+                facts: [
+                  { label: "Of all", value: percent(count, total) },
+                  { label: "Raised by", value: label },
+                ],
+                action: () => onCode(code),
+              };
+            })}
+          />
         ) : (
           <p className="fr-a">No incidents in this period.</p>
         )}
