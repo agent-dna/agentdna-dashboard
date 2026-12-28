@@ -9,6 +9,7 @@ import {
   homeHref,
   intentHref,
   intentsHref,
+  parseIntentOrigin,
 } from "./routes";
 
 describe("homeHref", () => {
@@ -97,4 +98,31 @@ describe("askHref", () => {
 
 it("escapes names in a path", () => {
   expect(appHref("SAP ERP · finance")).toBe("/apps/SAP%20ERP%20%C2%B7%20finance");
+});
+
+describe("parseIntentOrigin", () => {
+  it("reads the page an intent was opened from", () => {
+    expect(intentHref("a", "/users/did%3A1?range=7d")).toBe(
+      "/intents/a?from=%2Fusers%2Fdid%253A1%3Frange%3D7d",
+    );
+    expect(parseIntentOrigin("/users/did%3A1?range=7d")).toEqual({
+      href: "/users/did%3A1?range=7d",
+      section: { label: "Users", href: "/users" },
+      id: "did:1",
+    });
+    expect(parseIntentOrigin("/incidents")).toMatchObject({ href: "/incidents" });
+  });
+
+  it.each([
+    undefined,
+    ["/users", "/users"],
+    "https://evil.test",
+    "//evil.test",
+    "/users/../../evil",
+    "/users\\evil",
+    "/login",
+    "/users/%",
+  ])("ignores %j", (from) => {
+    expect(parseIntentOrigin(from)).toBeUndefined();
+  });
 });

@@ -3,7 +3,11 @@ import { expect, it, vi } from "vitest";
 
 import { Sidebar } from "./sidebar";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+const location = vi.hoisted(() => ({ path: "/", query: "" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => location.path,
+  useSearchParams: () => new URLSearchParams(location.query),
+}));
 
 it("marks the current page, and shows counts and custom items", () => {
   render(
@@ -25,4 +29,24 @@ it("marks the current page, and shows counts and custom items", () => {
   expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: "Incidents 3" })).not.toHaveAttribute("aria-current");
   expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+});
+
+it("marks the page an intent was opened from", () => {
+  location.path = "/intents/a";
+  location.query = "from=%2Fincidents%3Frange%3D7d";
+  render(
+    <Sidebar
+      workspace="AgentDNA"
+      sections={[
+        {
+          items: [
+            { label: "Intents", icon: "list", href: "/intents" },
+            { label: "Incidents", icon: "alert", href: "/incidents" },
+          ],
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByRole("link", { name: "Incidents" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Intents" })).not.toHaveAttribute("aria-current");
 });

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
 import { CodeBadge, MoreBadge } from "@/components/ix/badge";
@@ -20,7 +19,8 @@ import { checkKeys, checkOrOther, checks, riskKeys, riskRank, risks } from "@/co
 import type { ErrorCode, Incident, IncidentReport } from "@/lib/api/incidents";
 import { formatCount, formatMinutesAgo, formatNumber, percentOf } from "@/lib/format";
 import { rangeLabels } from "@/lib/ranges";
-import { intentHref, type RangeKey } from "@/lib/routes";
+import type { RangeKey } from "@/lib/routes";
+import { useOpenIntent } from "@/lib/use-open-intent";
 
 type Row = Incident & { error: ErrorCode };
 
@@ -184,7 +184,7 @@ const columns: GridColumn<Row>[] = [
 ];
 
 export function IncidentsView({ report, range }: { report: IncidentReport; range: RangeKey }) {
-  const router = useRouter();
+  const openIntent = useOpenIntent();
   const tableRef = useRef<HTMLDivElement>(null);
   /** The code picked in the chart. `pick` restarts the table, even for the same code. */
   const [picked, setPicked] = useState<{ code?: string; pick: number }>({ pick: 0 });
@@ -300,7 +300,7 @@ export function IncidentsView({ report, range }: { report: IncidentReport; range
             ].join(" ")
           }
           searchLabel="Search prompts, agents, apps, codes"
-          onRowOpen={(row) => router.push(intentHref(row.intentId))}
+          onRowOpen={(row) => openIntent(row.intentId)}
           emptyText="No incidents in this period"
         />
       </div>

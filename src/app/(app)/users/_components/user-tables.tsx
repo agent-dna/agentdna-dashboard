@@ -16,7 +16,8 @@ import { riskKeys, riskRank, risks } from "@/config/checks";
 import { setCredentialStatus } from "@/lib/api/actions";
 import type { UserDetail, UserIncident, UserIntent } from "@/lib/api/users";
 import { formatCount, formatMinutesAgo, formatNumber, percentOf } from "@/lib/format";
-import { agentHref, intentHref, type RangeKey, toolHref } from "@/lib/routes";
+import { agentHref, type RangeKey, toolHref } from "@/lib/routes";
+import { useOpenIntent } from "@/lib/use-open-intent";
 
 type Agent = UserDetail["agents"][number];
 type App = UserDetail["apps"][number];
@@ -171,7 +172,7 @@ const intentProps = (rows: readonly UserIntent[]): PropMap<UserIntent> => ({
 });
 
 export function UserIntentsTable({ intents }: { intents: UserIntent[] }) {
-  const router = useRouter();
+  const openIntent = useOpenIntent();
   return (
     <DataGrid
       inner
@@ -186,7 +187,7 @@ export function UserIntentsTable({ intents }: { intents: UserIntent[] }) {
       defaultSort={{ key: "time", direction: 1 }}
       searchText={({ id, prompt, apps }) => [id, prompt, ...apps].join(" ")}
       searchLabel="Search intents"
-      onRowOpen={(intent) => router.push(intentHref(intent.id))}
+      onRowOpen={(intent) => openIntent(intent.id)}
       emptyText="No intents in this period"
     />
   );
@@ -329,7 +330,7 @@ export function UserIncidentsTable({
   /** Shows only this agent's at first. */
   agentId?: string;
 }) {
-  const router = useRouter();
+  const openIntent = useOpenIntent();
   return (
     <DataGrid
       inner
@@ -347,7 +348,7 @@ export function UserIncidentsTable({
         [intentId, prompt, agent.name, app ?? "", error.code, error.name].join(" ")
       }
       searchLabel="Search incidents"
-      onRowOpen={(incident) => router.push(intentHref(incident.intentId))}
+      onRowOpen={(incident) => openIntent(incident.intentId)}
       emptyText="No incidents in this period"
     />
   );

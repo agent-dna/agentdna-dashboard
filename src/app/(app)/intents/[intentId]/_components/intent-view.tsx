@@ -16,12 +16,13 @@ import {
   startPlayback,
   tickDelay,
 } from "@/lib/intent-page/playback";
-import { agentsHref, intentsHref } from "@/lib/routes";
+import { agentsHref } from "@/lib/routes";
 import { useHydrated } from "@/lib/use-hydrated";
 
 import { FlowCanvas } from "./flow-canvas";
 import type { TimeText } from "./hop-details";
 import { HopList } from "./hop-list";
+import { type IntentBack, intentsBack } from "./intent-back";
 import { IntentBar } from "./intent-bar";
 import { IntentSummary } from "./intent-summary";
 import { PlaybackBar } from "./playback-bar";
@@ -55,7 +56,14 @@ function downloadJson(name: string, data: unknown) {
 
 const resultIcons = { blocked: "ban", warning: "alert12", successful: "check" } as const;
 
-export function IntentView({ flow }: { flow: IntentFlow }) {
+export function IntentView({
+  flow,
+  back = intentsBack,
+}: {
+  flow: IntentFlow;
+  /** The page it was opened from. */
+  back?: IntentBack;
+}) {
   const router = useRouter();
   const { closeTopmost } = useOverlays();
   const isStill = usePrefersStill();
@@ -100,7 +108,7 @@ export function IntentView({ flow }: { flow: IntentFlow }) {
       if (playback.mode === "sequence") run({ type: "showAll" });
       else if (playback.isOpen) run({ type: "close" });
       else if (playback.node) run({ type: "node", node: playback.node });
-      else router.push(intentsHref());
+      else router.push(back.href);
     } else if (event.key === "ArrowRight" || event.key === "j") {
       event.preventDefault();
       run({ type: "step", by: 1 });
@@ -147,6 +155,7 @@ export function IntentView({ flow }: { flow: IntentFlow }) {
     <>
       <IntentBar
         id={flow.id}
+        back={back}
         status={
           <>
             {mainHop === undefined ? (

@@ -14,7 +14,8 @@ import { Icon } from "@/components/ui/icon";
 import type { ToolDetail, ToolIntent } from "@/lib/api/tools";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
 import { rangeLabels } from "@/lib/ranges";
-import { agentHref, intentHref, type RangeKey } from "@/lib/routes";
+import { agentHref, type RangeKey } from "@/lib/routes";
+import { useOpenIntent } from "@/lib/use-open-intent";
 import { useLater } from "@/lib/use-later";
 
 import {
@@ -298,7 +299,7 @@ function propsFor(rows: readonly ToolIntent[]): PropMap<ToolIntent> {
 }
 
 function IntentsTable({ rows }: { rows: ToolIntent[] }) {
-  const router = useRouter();
+  const openIntent = useOpenIntent();
   return (
     <DataGrid
       inner
@@ -315,7 +316,7 @@ function IntentsTable({ rows }: { rows: ToolIntent[] }) {
         [id, prompt, startedBy, ...incidents.map(({ error }) => error.code)].join(" ")
       }
       searchLabel="Search intents"
-      onRowOpen={(intent) => router.push(intentHref(intent.id))}
+      onRowOpen={(intent) => openIntent(intent.id)}
       emptyText="No intents in this range"
     />
   );

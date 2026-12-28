@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Activity, type ReactNode, type Ref, useId, useMemo } from "react";
 
 import { shortHash } from "@/components/agents/agent-model";
@@ -25,8 +24,8 @@ import type {
   TrustScore,
 } from "@/lib/api/agents";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
-import { intentHref } from "@/lib/routes";
 import { useLater } from "@/lib/use-later";
+import { useOpenIntent } from "@/lib/use-open-intent";
 
 export type AgentTab = "intents" | "incidents" | "credentials" | "trust";
 
@@ -228,7 +227,7 @@ const intentSorts: SortMap<AgentIntent> = {
 };
 
 function IntentsTable({ rows }: { rows: readonly AgentIntent[] }) {
-  const router = useRouter();
+  const openIntent = useOpenIntent();
   const props = useMemo<PropMap<AgentIntent>>(
     () => ({
       res: {
@@ -273,7 +272,7 @@ function IntentsTable({ rows }: { rows: readonly AgentIntent[] }) {
       pageSize={10}
       searchText={({ id, prompt, apps, startedBy }) => [id, prompt, ...apps, startedBy].join(" ")}
       searchLabel="Search intents"
-      onRowOpen={(intent) => router.push(intentHref(intent.id))}
+      onRowOpen={(intent) => openIntent(intent.id)}
       emptyText="No intents in this range"
     />
   );
@@ -362,7 +361,7 @@ const incidentSorts: SortMap<AgentIncident> = {
 };
 
 function IncidentsTable({ rows, target }: { rows: readonly AgentIncident[]; target?: string }) {
-  const router = useRouter();
+  const openIntent = useOpenIntent();
   const props = useMemo<PropMap<AgentIncident>>(
     () => ({
       sev: {
@@ -413,7 +412,7 @@ function IncidentsTable({ rows, target }: { rows: readonly AgentIncident[]; targ
         [title, intentId, called, startedBy ?? ""].join(" ")
       }
       searchLabel="Search incidents"
-      onRowOpen={(incident) => router.push(intentHref(incident.intentId))}
+      onRowOpen={(incident) => openIntent(incident.intentId)}
       emptyText="No incidents in this range"
     />
   );

@@ -82,8 +82,45 @@ export function intentsHref(query: IntentsQuery = {}): Route {
   return href("/intents", { filter: query.filter });
 }
 
-export function intentHref(id: string): Route {
-  return href(`/intents/${segment(id)}`);
+/** `from`: the page it was opened from, with its query. The intent's way back goes there. */
+export function intentHref(id: string, from?: string): Route {
+  return href(`/intents/${segment(id)}`, { from });
+}
+
+const originSections = {
+  incidents: "Incidents",
+  agents: "Agents",
+  tools: "Services",
+  users: "Users",
+} as const;
+
+export type IntentOrigin = {
+  href: Route;
+  /** The section in the sidebar. */
+  section: { label: string; href: Route };
+  /** The agent, service or user whose page it was. */
+  id?: string;
+};
+
+/** Where an intent was opened from. Only pages that list intents count, so the link never leaves the app. */
+export function parseIntentOrigin(from: string | string[] | null | undefined) {
+  if (typeof from !== "string") return undefined;
+  const [, key, id] =
+    /^\/(incidents|agents|tools|users)(?:\/([^/?#\\]+))?(?:\?[^#\\]*)?$/.exec(from) ?? [];
+  if (!key) return undefined;
+  const origin: IntentOrigin = {
+    href: from as Route,
+    section: {
+      label: originSections[key as keyof typeof originSections],
+      href: `/${key}` as Route,
+    },
+  };
+  if (!id) return origin;
+  try {
+    return { ...origin, id: decodeURIComponent(id) };
+  } catch {
+    return undefined;
+  }
 }
 
 type AgentQuery = Omit<AgentsQuery, "range"> & { range?: AgentRangeKey };

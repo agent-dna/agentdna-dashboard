@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { countRestrictions } from "@/app/(app)/approvals/_lib/policy";
@@ -18,7 +17,8 @@ import { riskRank, risks } from "@/config/checks";
 import type { AgentDetail } from "@/lib/api/agents";
 import { formatCount, formatMinutesAgo, formatNumber, shortenId } from "@/lib/format";
 import { agentRangeLabels } from "@/lib/ranges";
-import { intentHref, type AgentRangeKey, presetRange, toolHref } from "@/lib/routes";
+import { type AgentRangeKey, presetRange, toolHref } from "@/lib/routes";
+import { useOpenIntent } from "@/lib/use-open-intent";
 
 import { ActivityTrend } from "./activity-trend";
 
@@ -214,10 +214,10 @@ function MostSerious({ incidents }: { incidents: AgentDetail["incidents"] }) {
 
 function MostSeriousLink({ incident }: { incident: AgentDetail["incidents"][number] }) {
   const { intentId, title, severity, target, minutesAgo } = incident;
-  const router = useRouter();
+  const openIntent = useOpenIntent();
   // The design's stylesheet only knows buttons here.
   return (
-    <button type="button" onClick={() => router.push(intentHref(intentId))}>
+    <button type="button" onClick={() => openIntent(intentId)}>
       <span className="ct">
         <b title={title}>{title}</b>
         <em>

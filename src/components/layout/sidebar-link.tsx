@@ -2,8 +2,10 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
+
+import { parseIntentOrigin } from "@/lib/routes";
 
 type SidebarLinkProps = {
   href: Route;
@@ -25,7 +27,10 @@ export function SidebarLink(props: SidebarLinkProps) {
 }
 
 function ActiveSidebarLink(props: SidebarLinkProps) {
-  const pathname = usePathname();
+  const path = usePathname();
+  const from = useSearchParams().get("from");
+  // An intent belongs to the page it was opened from.
+  const pathname = (path.startsWith("/intents/") && parseIntentOrigin(from)?.section.href) || path;
   const isActive =
     pathname === props.href || (props.href !== "/" && pathname.startsWith(`${props.href}/`));
 
