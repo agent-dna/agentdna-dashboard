@@ -72,6 +72,13 @@ describe("RequestView", () => {
     expect(button("Approve")).toBeInTheDocument();
   });
 
+  it("shortens long IDs and shows them whole on hover", () => {
+    const agentId = "bafybmihfc5wwu4742j7jlqp6r4tq8abcde";
+    show({ request: { ...request, id: "4648bbb5-ebe0-4907-9d0a-0370cc312345", agentId } });
+    expect(screen.getByText("4648b.....312345")).toBeInTheDocument();
+    expect(screen.getByText("bafyb.....8abcde")).toHaveAttribute("title", agentId);
+  });
+
   it("only offers what the person may do", () => {
     show({ canDecide: false, request: { ...request, canEdit: false } });
     for (const name of ["Approve", "Reject", "Edit", "Add restrictions"])

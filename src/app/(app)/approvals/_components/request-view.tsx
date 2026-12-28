@@ -268,7 +268,7 @@ function RequestHeader({
   const apps = knownApps.filter((app) => mentions(text, app));
 
   return (
-    <section className="prf-top">
+    <section className="prf-top grid-cols-1">
       <div className="prf-id">
         <span className="tile lg">
           <Icon name="agentsBot" />
@@ -339,24 +339,29 @@ function RequestHeader({
           <ProfileFact
             icon="hash"
             label="Request ID"
-            value={<span className="mono fa-el">{request.id}</span>}
+            value={<ShortId id={request.id} what="Request ID" />}
           />
           {request.agentId ? (
             <ProfileFact
               icon="agentsBot"
               label="Agent ID"
-              value={
-                <>
-                  <span className="mono fa-el" title={request.agentId}>
-                    {request.agentId}
-                  </span>
-                  <CopyButton value={request.agentId} what="Agent ID" />
-                </>
-              }
+              value={<ShortId id={request.agentId} what="Agent ID" />}
             />
           ) : null}
         </dl>
       </div>
     </section>
+  );
+}
+
+/** "bafyb.....r4tabc". Pointing at it shows the whole ID, and the button copies it. */
+function ShortId({ id, what }: { id: string; what: string }) {
+  return (
+    <>
+      <span className="mono" title={id}>
+        {id.length > 16 ? `${id.slice(0, 5)}.....${id.slice(-6)}` : id}
+      </span>
+      <CopyButton value={id} what={what} />
+    </>
   );
 }

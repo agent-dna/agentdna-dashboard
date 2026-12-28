@@ -32,7 +32,7 @@ export function ProfileHeader({
 }: ProfileHeaderProps) {
   const isLetter = "letter" in tile;
   return (
-    <section className="prf-top">
+    <section className="prf-top grid-cols-1">
       <div className="prf-id">
         <span className={cn("tile lg", isLetter && "ltr")}>
           {isLetter ? tile.letter : <Icon name={tile.icon} />}
