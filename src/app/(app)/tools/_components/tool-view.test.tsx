@@ -61,9 +61,9 @@ it("filters by tab and opens the intent", async () => {
     </OverlayProvider>,
   );
   expect(screen.getByText("Find invoice 12")).toBeInTheDocument();
-  expect(screen.queryByRole("tab", { name: /Other errors/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: /Other incidents/ })).not.toBeInTheDocument();
 
-  await user.click(screen.getByRole("tab", { name: /GRADE errors/ }));
+  await user.click(screen.getByRole("tab", { name: /GRADE incidents/ }));
   expect(screen.queryByText("Find invoice 12")).not.toBeInTheDocument();
   await user.click(screen.getByText("Pay the supplier"));
   expect(push).toHaveBeenCalledWith(expect.stringContaining("int_bad"));

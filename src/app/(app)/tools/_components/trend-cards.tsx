@@ -19,7 +19,7 @@ export type TrendCardsProps = {
   range: RangeKey;
 };
 
-/** GRADE and CBAC errors over time, side by side on one scale so the two can be compared. */
+/** GRADE and CBAC incidents over time, side by side on one scale so the two can be compared. */
 export function TrendCards({ trends, totals, previousTotals, range }: TrendCardsProps) {
   const scale = trendScale(
     Math.max(...trendKeys.flatMap((key) => trends[key].map((point) => point.value))),
@@ -41,7 +41,7 @@ export function TrendCards({ trends, totals, previousTotals, range }: TrendCards
     return (
       <section key={key} className="fr-c tl-c" data-check={key}>
         <div className="fs-h">
-          <b title={`${label}: ${checkTips[key]}`}>{label} errors</b>
+          <b title={`${label}: ${checkTips[key]}`}>{label} incidents</b>
           <em>{description}</em>
         </div>
         <div className="tl-n">
@@ -61,7 +61,7 @@ export function TrendCards({ trends, totals, previousTotals, range }: TrendCards
           </p>
         </div>
         <TrendPlot
-          label={`${label} errors ${current}: ${formatNumber(total)}, ${changeText}`}
+          label={`${label} incidents ${current}: ${formatNumber(total)}, ${changeText}`}
           lines={[{ label, color, values: points.map((point) => point.value) }]}
           axis={points.map((point) => point.axis)}
           scale={scale}
@@ -69,7 +69,7 @@ export function TrendCards({ trends, totals, previousTotals, range }: TrendCards
             <>
               <b>{points[index]?.label}</b>
               <span>
-                {label} errors<b>{formatNumber(points[index]?.value ?? 0)}</b>
+                {label} incidents<b>{formatNumber(points[index]?.value ?? 0)}</b>
               </span>
             </>
           )}

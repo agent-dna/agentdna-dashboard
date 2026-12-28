@@ -58,7 +58,7 @@ const groups: Record<string, GridGroup<Row>> = {
     of: ({ severity }) => ({ rank: riskRank(severity), label: risks[severity] }),
   },
   code: {
-    label: "Error code",
+    label: "Incident code",
     of: ({ error }) => ({ rank: error.code, label: `${error.code} ${error.name}` }),
   },
   agent: {
@@ -79,9 +79,9 @@ const columns: GridColumn<Row>[] = [
   },
   {
     id: "code",
-    header: "Error",
+    header: "Incident",
     width: "216px",
-    tip: "The error code and what it means.",
+    tip: "The incident code and what it means.",
     cellClassName: "c-code",
     cell: ({ error }) => (
       <>
@@ -201,7 +201,7 @@ export function IncidentsView({ report, range }: { report: IncidentReport; range
     () => ({
       code: {
         type: "select",
-        label: "Error code",
+        label: "Incident code",
         icon: "alert",
         get: (row) => [String(row.code)],
         options: report.codes
@@ -379,7 +379,7 @@ function IncidentsReport({
       <section className="fr-c fr-top">
         <div className="fs-h">
           <b>
-            Top 5 error codes<span>{rangeLabels[range].current}</span>
+            Top 5 incident codes<span>{rangeLabels[range].current}</span>
           </b>
           <div className="fr-k">
             {checkKeys.map((check) => (

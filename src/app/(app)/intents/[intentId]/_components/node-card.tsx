@@ -165,7 +165,7 @@ function OpenChecks({ hop, step, time, isFolding }: NonNullable<NodeCardProps["o
           <CheckTree checks={hop.checks} step={step} isSmall />
           {hop.status === "incident" && step === null ? (
             <dl className="nc-why">
-              <dt>Error</dt>
+              <dt>Incident</dt>
               <dd>{hop.issue}</dd>
               {hop.description ? (
                 <>

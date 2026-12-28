@@ -34,7 +34,7 @@ const layouts: {
   },
   {
     id: "code",
-    description: "Error code, then the prompt. Good for triaging by severity.",
+    description: "Incident code, then the prompt. Good for triaging by severity.",
     preview: (
       <>
         <span className="cd" />

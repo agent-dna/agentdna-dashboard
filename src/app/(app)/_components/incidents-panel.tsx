@@ -80,7 +80,7 @@ export function IncidentsPanel({ report, label }: { report: HomeReport; label: s
           <Icon name="chevD" />
         </MenuButton>
       </div>
-      <div className="ipills" role="group" aria-label="Error type">
+      <div className="ipills" role="group" aria-label="Incident type">
         {categories.map(({ key, label: name, count: incidents }) => (
           <button
             key={key}
@@ -96,7 +96,7 @@ export function IncidentsPanel({ report, label }: { report: HomeReport; label: s
       </div>
       <div className="itbl" role="table" aria-label="Latest incidents">
         <div className="ith" role="row">
-          <span role="columnheader">Error and prompt</span>
+          <span role="columnheader">Incident and prompt</span>
           <span role="columnheader">Agents → Apps</span>
           <span role="columnheader">When</span>
         </div>

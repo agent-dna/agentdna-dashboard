@@ -39,10 +39,10 @@ const sorts: SortMap<Tool> = {
     icon: "percent",
     directions: ["Highest first", "Lowest first"],
   }),
-  grade: mostFirst("GRADE errors", (tool) => tool.byCheck.grade),
-  cbac: mostFirst("CBAC errors", (tool) => tool.byCheck.cbac),
-  safe: mostFirst("Safe listing errors", (tool) => tool.byCheck.safe),
-  other: mostFirst("Other errors", (tool) => tool.byCheck.other),
+  grade: mostFirst("GRADE incidents", (tool) => tool.byCheck.grade),
+  cbac: mostFirst("CBAC incidents", (tool) => tool.byCheck.cbac),
+  safe: mostFirst("Safe listing incidents", (tool) => tool.byCheck.safe),
+  other: mostFirst("Other incidents", (tool) => tool.byCheck.other),
   calls: mostFirst("Calls", (tool) => tool.calls),
   intents: mostFirst("Intents", (tool) => tool.intents),
   agents: mostFirst("Agents", (tool) => tool.agents.length, { icon: "bot" }),
@@ -60,7 +60,7 @@ const errorColumns = splitKeys.map((key, index): GridColumn<Tool> => ({
   width: "136px",
   tip:
     key === "other"
-      ? "Errors of the service itself, not from a check."
+      ? "Incidents of the service itself, not from a check."
       : `${checks[key].description}: ${checkTips[key]}`,
   sort: key,
   hidden: key === "other",
@@ -148,9 +148,9 @@ const columnsFor = (averageRate: number): GridColumn<Tool>[] => [
   ...errorColumns,
   {
     id: "top",
-    header: "Most common error",
+    header: "Most common incident",
     width: "196px",
-    tip: "The error code this service returned most often.",
+    tip: "The incident code this service returned most often.",
     hidden: true,
     cellClassName: "c-code",
     cell: ({ topError }) =>
@@ -201,14 +201,14 @@ export function ToolsView({ list, range }: { list: ToolList; range: RangeKey }) 
       },
       grade: {
         type: "number",
-        label: "GRADE errors",
+        label: "GRADE incidents",
         icon: "hash",
         get: (tool) => tool.byCheck.grade,
         placeholder: "e.g. 100",
       },
       cbac: {
         type: "number",
-        label: "CBAC errors",
+        label: "CBAC incidents",
         icon: "hash",
         get: (tool) => tool.byCheck.cbac,
         placeholder: "e.g. 100",

@@ -36,7 +36,7 @@ export function TopErrors({
   return (
     <section className="ag-box ag-err">
       <div className="bh">
-        <b>Top errors</b>
+        <b>Top incidents</b>
         <span className="faint">{agentRangeLabels[range].current.replace("in the ", "")}</span>
       </div>
       {total === 0 ? (

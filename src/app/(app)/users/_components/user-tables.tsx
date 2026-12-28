@@ -223,7 +223,7 @@ const incidentColumns: GridColumn<UserIncident>[] = [
   },
   {
     id: "code",
-    header: "Error",
+    header: "Incident",
     width: "232px",
     cellClassName: "c-code",
     cell: ({ error }) => (
@@ -291,7 +291,7 @@ function incidentProps(rows: readonly UserIncident[]): PropMap<UserIncident> {
     },
     code: {
       type: "select",
-      label: "Error code",
+      label: "Incident code",
       icon: "alert",
       get: ({ error }) => [String(error.code)],
       options: [...codes]

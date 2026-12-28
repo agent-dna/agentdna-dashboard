@@ -32,10 +32,10 @@ type TabKey = "all" | SplitKey | "agents";
 
 const tabLabels: Record<TabKey, string> = {
   all: "All intents",
-  grade: "GRADE errors",
-  cbac: "CBAC errors",
-  safe: "Safe listing errors",
-  other: "Other errors",
+  grade: "GRADE incidents",
+  cbac: "CBAC incidents",
+  safe: "Safe listing incidents",
+  other: "Other incidents",
   agents: "Agents",
 };
 const tabKeys = ["all", ...splitKeys, "agents"] as const;
@@ -190,9 +190,9 @@ const columns: GridColumn<ToolIntent>[] = [
   },
   {
     id: "code",
-    header: "Error",
+    header: "Incident",
     width: "248px",
-    tip: "The error code and what it means.",
+    tip: "The incident code and what it means.",
     cellClassName: "c-code",
     cell: ({ incidents: [first, ...rest] }) =>
       first ? (
@@ -219,7 +219,7 @@ const columns: GridColumn<ToolIntent>[] = [
     id: "check",
     header: "Check",
     width: "120px",
-    tip: "The check that found the first error.",
+    tip: "The check that found the first incident.",
     cell: ({ incidents: [first] }) =>
       first ? splitLabels[splitKeyOf(first)] : <span className="ix-nil">—</span>,
   },
@@ -275,7 +275,7 @@ function propsFor(rows: readonly ToolIntent[]): PropMap<ToolIntent> {
     },
     code: {
       type: "select",
-      label: "Error code",
+      label: "Incident code",
       icon: "alert",
       get: ({ incidents }) => incidents.map(({ error }) => String(error.code)),
       options: [...codes]
