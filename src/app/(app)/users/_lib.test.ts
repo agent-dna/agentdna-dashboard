@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDay, listText, shareText, topErrors, userSummary } from "./_lib";
+import { formatDay, listText, shareText, userSummary } from "./_lib";
 
 const base = {
   isRevoked: false,
@@ -33,11 +33,4 @@ it("formats days, lists and shares", () => {
   expect(listText(["A", "B"])).toBe("A and B");
   expect(shareText(1, 1000)).toBe("<1%");
   expect(shareText(0, 0)).toBe("0%");
-});
-
-it("keeps the three most common errors and adds up the rest", () => {
-  const errors = [3, 9, 0, 2, 5, 1].map((count, i) => ({ name: `E${i}`, count }));
-  const { top, other } = topErrors(errors);
-  expect(top.map((error) => error.name)).toEqual(["E1", "E4", "E0"]);
-  expect(other).toBe(3);
 });

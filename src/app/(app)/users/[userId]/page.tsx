@@ -6,6 +6,7 @@ import { DetailBar } from "@/components/report/detail-bar";
 import { LoadError } from "@/components/layout/load-error";
 import { Main } from "@/components/layout/main";
 import { TopBar } from "@/components/layout/top-bar";
+import { getCombos } from "@/lib/api/combos";
 import { getUser } from "@/lib/api/users";
 import { rangeSearchSchema } from "@/lib/ranges";
 import { rangeHref, userHref } from "@/lib/routes";
@@ -59,7 +60,7 @@ async function UserDetails({ params, searchParams }: PageProps<"/users/[userId]"
         }}
       />
       <div className="ag-page ag-d2 fp">
-        <UserView detail={result.data} range={range} />
+        <UserView detail={result.data} range={range} combos={getCombos(result.data, range)} />
       </div>
     </>
   );

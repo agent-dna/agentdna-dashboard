@@ -75,6 +75,33 @@ test("⌘K finds a user and opens their page", async ({ page }) => {
   await expect(page).toHaveURL(/\/users\/.+/);
 });
 
+test("a user's page shows their charts, and an intent leads back to it", async ({ page }) => {
+  await page.goto("/users");
+  await page.getByRole("row").nth(1).click();
+  await expect(page).toHaveURL(/\/users\/.+/);
+  await expect(page.getByRole("region", { name: "Incidents over time" })).toBeVisible();
+  const name = await page.getByRole("heading", { level: 1 }).innerText();
+
+  const combos = page.getByRole("region", { name: "Agents and apps used together" });
+  for (const style of ["Matrix", "List", "Flow", "Hubs", "Cards", "Quadrants"]) {
+    await combos.getByRole("button", { name: style }).click();
+    await expect(combos.locator("[data-hl]").first()).toBeVisible();
+  }
+
+  await page.getByRole("tab", { name: /^Incidents/ }).click();
+  await page.getByRole("row").nth(1).click();
+  await expect(page).toHaveURL(/\/intents\/.+/);
+  await expect(
+    page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Users" }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+  await expect(page).toHaveURL(/\/users\/.+/);
+  await expect(page.getByRole("tab", { name: /^Incidents/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
+
 test("a reviewed intent stays reviewed after a reload", async ({ page }) => {
   await page.goto("/incidents");
   await page.getByRole("row").nth(1).click();

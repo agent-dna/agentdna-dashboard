@@ -18,6 +18,8 @@ export type TrendLine = {
   /** Unique within the plot; also the name at the line's end when there are several. */
   label: string;
   color: string;
+  /** Replaces the line's sample next to its name. */
+  swatch?: ReactNode;
   /** One value per point, oldest first. Every line has the same number of points. */
   values: readonly number[];
 };
@@ -258,7 +260,7 @@ function LineNames({
           className={focus !== null && focus !== index ? "dim" : undefined}
           style={{ top: `${((tops[position] ?? 0) - over).toFixed(1)}px` }}
         >
-          <i style={{ background: line.color }} />
+          {line.swatch ?? <i style={{ background: line.color }} />}
           {line.label}
         </span>
       ))}

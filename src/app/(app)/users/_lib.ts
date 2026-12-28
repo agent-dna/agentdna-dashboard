@@ -66,10 +66,3 @@ export function userSummary({
   const reached = `${listText(top)}${rest}.`;
   return most ? `${most}, and reaches ${reached}` : `Reaches ${reached}`;
 }
-
-/** The three most common errors, then the others together. */
-export function topErrors(errors: readonly { name: string; count: number }[]) {
-  const sorted = errors.filter((error) => error.count > 0).toSorted((a, b) => b.count - a.count);
-  const other = sorted.slice(3).reduce((sum, error) => sum + error.count, 0);
-  return { top: sorted.slice(0, 3), other };
-}

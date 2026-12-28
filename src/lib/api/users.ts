@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { z } from "zod";
 
-import { type RiskKey, riskRank } from "@/config/checks";
+import { type RiskKey, riskKeys } from "@/config/checks";
 import { levelOfRisk } from "@/config/error-codes";
 import { getAccount } from "@/lib/api/account";
 import { type ActiveUser, getActiveUsers, getActivityPaths } from "@/lib/api/activity";
@@ -16,7 +16,7 @@ import { type AgentRecord, getAgentRecords } from "@/lib/api/registry";
 import { getThreatsSince, groupThreats, severityCounts, type Threat } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
 import { percentOf } from "@/lib/format";
-import { timesOf } from "@/lib/ranges";
+import { countPerSlot, type PeriodTimes, slotLabels, timesOf } from "@/lib/ranges";
 import type { RangeKey } from "@/lib/routes";
 
 type SeverityCounts = Record<RiskKey, number>;
@@ -92,7 +92,6 @@ export type UserAgent = {
   calls: number;
   /** In this user's intents. */
   incidents: number;
-  bySeverity: SeverityCounts;
 };
 
 export type UserCredential = {
@@ -114,13 +113,9 @@ export type UserDetail = {
   deployedAgents: number;
   /** Its place among the users that can be opened, most incidents first. */
   position: { index: number; total: number; previous: string | null; next: string | null };
-  interactions: number;
   bySeverity: SeverityCounts;
-  /** Share of intents with an incident: this user before, and all users now. */
-  previousIncidentRate: number;
-  /** `null` when the signed-in person only sees their own. */
-  averageIncidentRate: number | null;
-  errors: (ErrorCode & { count: number })[];
+  /** Their incidents per hour or day of the range, oldest first. */
+  trend: { axis: string; label: string; bySeverity: SeverityCounts }[];
   /** The ones they called, most calls first, then the ones they only deployed. */
   agents: UserAgent[];
   /** Apps of their intents in the range, most intents first. `agents`: the ones they reach it through. */
@@ -130,8 +125,6 @@ export type UserDetail = {
   /** Newest first, like `incidents`. */
   intents: UserIntent[];
   incidents: UserIncident[];
-  /** Up to three incidents: the most severe, then the latest. */
-  mostSerious: UserIncident[];
 };
 
 const minutesSince = (iso: string, now: number) => (now - Date.parse(iso)) / 60_000;
@@ -317,7 +310,7 @@ export async function getUser(id: string, range: RangeKey): Promise<ApiResult<Us
   return {
     ...sources,
     data: {
-      ...toUserActivity(user, sources.data),
+      ...toUserActivity(user, sources.data, range),
       user,
       isAllowed: typeof info.data.user.status === "boolean" ? info.data.user.status : null,
       canManage: sources.data.viewer.isAdmin,
@@ -327,7 +320,6 @@ export async function getUser(id: string, range: RangeKey): Promise<ApiResult<Us
         previous: ranked[index - 1]?.id ?? null,
         next: ranked[index + 1]?.id ?? null,
       },
-      averageIncidentRate: list.isWholeOrganization ? list.incidentRate : null,
       apps: appsOf(user, sources.data).map((app) => ({ ...app, agents: throughAgents(app.id) })),
       credentials: toCredentials(info.data, sources.data.now),
     },
@@ -349,14 +341,12 @@ function appsOf(user: User, sources: UserSources) {
 }
 
 /** What the user did in the range, and what went wrong. */
-export function toUserActivity(user: User, sources: UserSources) {
-  const { agents, intents, threats, start, now, people } = sources;
+export function toUserActivity(user: User, sources: UserSources, range: RangeKey) {
+  const { agents, threats, start, now, people } = sources;
   const own = intentsInRange(user, sources);
-  const before = intents.filter(
-    (intent) => startedBy(user, intent) && Date.parse(intent.startedAt) < start,
+  const current = threats.filter(
+    (threat) => threat.time >= start && startedBy(user, threat.intent),
   );
-  const all = threats.filter((threat) => startedBy(user, threat.intent));
-  const current = all.filter((threat) => threat.time >= start);
   const record = new Map(agents.map((agent) => [agent.agentID, agent]));
   const personOf = personByDid(people);
   const errorOf = ({ code, title, severity }: Threat): ErrorCode => ({
@@ -399,15 +389,8 @@ export function toUserActivity(user: User, sources: UserSources) {
 
   return {
     deployedAgents: deployed.length,
-    interactions: own.reduce((sum, intent) => sum + intent.interactionsCount, 0),
     bySeverity: severityCounts(current),
-    previousIncidentRate: rateOf(
-      before,
-      all.filter((threat) => threat.time < start),
-    ),
-    errors: groupThreats(current, (threat) => threat.code).flatMap(([, group]) =>
-      group[0] ? [{ ...errorOf(group[0]), count: group.length }] : [],
-    ),
+    trend: toTrend(current, timesOf({ range }, now)),
     agents: [...agentIds]
       .map((id): UserAgent => {
         const deployer = record.get(id)?.deployer;
@@ -419,7 +402,6 @@ export function toUserActivity(user: User, sources: UserSources) {
           isDeployedByUser: deployer !== undefined && user.dids.includes(deployer),
           calls: calls.get(id) ?? 0,
           incidents: group.length,
-          bySeverity: severityCounts(group),
         };
       })
       .sort((a, b) => b.calls - a.calls || b.incidents - a.incidents),
@@ -432,12 +414,22 @@ export function toUserActivity(user: User, sources: UserSources) {
       minutesAgo: minutesSince(intent.startedAt, now),
     })),
     incidents,
-    mostSerious: incidents
-      .toSorted(
-        (a, b) => riskRank(a.severity) - riskRank(b.severity) || a.minutesAgo - b.minutesAgo,
-      )
-      .slice(0, 3),
   };
+}
+
+function toTrend(threats: readonly Threat[], times: PeriodTimes): UserDetail["trend"] {
+  const perRisk = riskKeys.map((risk) => ({
+    risk,
+    counts: countPerSlot(
+      times,
+      threats.filter(({ severity }) => severity === risk).map(({ time }) => time),
+    ),
+  }));
+  return slotLabels(times).map((slot, index) => {
+    const bySeverity = { C: 0, H: 0, M: 0, L: 0 };
+    for (const { risk, counts } of perRisk) bySeverity[risk] = counts[index] ?? 0;
+    return { ...slot, bySeverity };
+  });
 }
 
 export function toCredentials(info: UserInfo, now: number): UserCredential[] {

@@ -322,14 +322,7 @@ function incidentProps(rows: readonly UserIncident[]): PropMap<UserIncident> {
   };
 }
 
-export function UserIncidentsTable({
-  incidents,
-  agentId,
-}: {
-  incidents: UserIncident[];
-  /** Shows only this agent's at first. */
-  agentId?: string;
-}) {
+export function UserIncidentsTable({ incidents }: { incidents: UserIncident[] }) {
   const openIntent = useOpenIntent();
   return (
     <DataGrid
@@ -343,7 +336,6 @@ export function UserIncidentsTable({
       props={incidentProps(incidents)}
       sorts={incidentSorts}
       defaultSort={{ key: "time", direction: 1 }}
-      initialFilters={agentId === undefined ? undefined : { agent: [agentId] }}
       searchText={({ intentId, prompt, agent, app, error }) =>
         [intentId, prompt, agent.name, app ?? "", error.code, error.name].join(" ")
       }

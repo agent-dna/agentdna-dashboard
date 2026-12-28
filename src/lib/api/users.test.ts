@@ -126,13 +126,10 @@ describe("toUserList", () => {
 it("collects a user's activity", () => {
   const [dana] = toUserList(sources).users;
   if (!dana) throw new Error("no user");
-  const activity = toUserActivity(dana, sources);
+  const activity = toUserActivity(dana, sources, "7d");
   expect(activity).toMatchObject({
     deployedAgents: 2,
-    interactions: 4,
     bySeverity: { C: 1, H: 0, M: 0, L: 1 },
-    previousIncidentRate: 100,
-    errors: [{ code: 2003, count: 2 }],
     agents: [
       { id: "did:bot", calls: 5, incidents: 2, deployedBy: "Dana", isDeployedByUser: true },
       { id: "did:idle", calls: 0, incidents: 0 },
@@ -143,7 +140,12 @@ it("collects a user's activity", () => {
     ],
   });
   expect(activity.intents.map(({ id }) => id)).toEqual(["a", "b"]);
-  expect(activity.mostSerious.map(({ severity }) => severity)).toEqual(["C", "L"]);
+  // One slot per day. Both incidents were yesterday.
+  expect(activity.trend).toHaveLength(7);
+  expect(activity.trend.map(({ bySeverity: { C, H, M, L } }) => [C, H, M, L].join(""))).toEqual([
+    ...Array<string>(6).fill("0000"),
+    "1001",
+  ]);
 });
 
 it("names the applications a credential was used for", () => {

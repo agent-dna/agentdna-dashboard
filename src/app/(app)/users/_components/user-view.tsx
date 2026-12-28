@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { Suspense, useState } from "react";
 
 import { useOverlays } from "@/components/overlays/overlay-context";
 import { useSave } from "@/components/overlays/use-save";
@@ -10,20 +9,19 @@ import { SplitFact, type SplitPart } from "@/components/report/split-fact";
 import { Badge } from "@/components/ix/badge";
 import { Tabs } from "@/components/ix/tabs";
 import { ProfileFact, ProfileHeader } from "@/components/report/profile-header";
-import { RiskSquare } from "@/components/report/report-card";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { risks } from "@/config/checks";
 import { setUserActive } from "@/lib/api/actions";
+import type { Combos } from "@/lib/api/combos";
+import type { ApiResult } from "@/lib/api/types";
 import type { UserDetail } from "@/lib/api/users";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
 import { rangeLabels } from "@/lib/ranges";
-import { intentHref, type RangeKey } from "@/lib/routes";
+import type { RangeKey } from "@/lib/routes";
 
 import { formatDay, shareText, TOP_APPS, userSummary } from "../_lib";
-import { AgentIncidents, TOP_AGENTS } from "./agent-incidents";
-import { IncidentSummary } from "./incident-summary";
-import { TopErrors } from "./top-errors";
+import { CombosCard, CombosLoading } from "./combos-card";
+import { IncidentTrend } from "./incident-trend";
 import {
   UserAgentsTable,
   UserAppsTable,
@@ -43,29 +41,17 @@ const tabLabels: Record<TabKey, string> = {
 };
 const TAB_PANEL = "user-details";
 
-export function UserView({ detail, range }: { detail: UserDetail; range: RangeKey }) {
-  const router = useRouter();
+export function UserView({
+  detail,
+  range,
+  combos,
+}: {
+  detail: UserDetail;
+  range: RangeKey;
+  combos: Promise<ApiResult<Combos>>;
+}) {
+  const [tab, setTab] = useState<TabKey>("intents");
   const { user } = detail;
-  const tabsRef = useRef<HTMLElement>(null);
-  /** `agent` filters the incidents. `pick` restarts the table, even for the same agent. */
-  const [view, setView] = useState<{ tab: TabKey; agent?: string; pick: number }>({
-    tab: "intents",
-    pick: 0,
-  });
-
-  const withIncidents = detail.agents
-    .filter((agent) => agent.incidents > 0)
-    .toSorted((a, b) => b.incidents - a.incidents);
-  // As many as fit beside the agents.
-  const seriousCount =
-    withIncidents.length < TOP_AGENTS ? 1 : withIncidents.length > TOP_AGENTS ? 3 : 2;
-
-  const show = (tab: TabKey, agent?: string) =>
-    setView(({ pick }) => ({ tab, agent, pick: pick + 1 }));
-  const showBelow = (tab: TabKey, agent?: string) => {
-    show(tab, agent);
-    tabsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  };
 
   const counts: Record<TabKey, number> = {
     intents: detail.intents.length,
@@ -83,70 +69,30 @@ export function UserView({ detail, range }: { detail: UserDetail; range: RangeKe
       <UserHeader detail={detail} range={range} />
 
       {user.intents ? (
-        <>
-          <div className="fp-col">
-            <IncidentSummary
-              detail={detail}
-              range={range}
-              onShowIncidents={() => showBelow("incidents")}
-            />
-            <AgentIncidents
-              agents={withIncidents}
-              total={user.incidents}
-              onAgent={(agent) => showBelow("incidents", agent)}
-              onShowAll={() => showBelow("agents")}
-            />
-          </div>
-          <aside className="ag-side" aria-label="Errors">
-            <TopErrors
-              errors={detail.errors}
-              period={rangeLabels[range].current.replace("in the ", "")}
-            />
-            {detail.mostSerious.length ? (
-              <section className="ag-box">
-                <div className="bh">
-                  <b>Most serious recently</b>
-                </div>
-                <div className="fp-ws">
-                  {detail.mostSerious.slice(0, seriousCount).map((incident) => (
-                    <button
-                      key={incident.id}
-                      type="button"
-                      onClick={() => router.push(intentHref(incident.intentId))}
-                    >
-                      <span className="ct">
-                        <b title={incident.prompt}>{incident.prompt}</b>
-                        <em>
-                          <RiskSquare risk={incident.severity} />
-                          {risks[incident.severity]} · {incident.agent.name}
-                        </em>
-                      </span>
-                      <i>{formatMinutesAgo(incident.minutesAgo)}</i>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-          </aside>
-        </>
+        <div className="usr-two max-lg:!grid-cols-1">
+          <IncidentTrend detail={detail} range={range} />
+          <Suspense fallback={<CombosLoading range={range} />}>
+            <CombosCard range={range} combos={combos} />
+          </Suspense>
+        </div>
       ) : null}
 
-      <section ref={tabsRef} className="ix-card ag-tabs">
+      <section className="ix-card ag-tabs">
         <Tabs
           label="User details"
           tabs={tabs}
-          value={view.tab}
-          onValueChange={(tab) => show(tab)}
+          value={tab}
+          onValueChange={setTab}
           panelId={TAB_PANEL}
         />
-        <div id={TAB_PANEL} role="tabpanel" aria-label={tabLabels[view.tab]}>
-          {view.tab === "intents" ? (
+        <div id={TAB_PANEL} role="tabpanel" aria-label={tabLabels[tab]}>
+          {tab === "intents" ? (
             <UserIntentsTable intents={detail.intents} />
-          ) : view.tab === "incidents" ? (
-            <UserIncidentsTable key={view.pick} incidents={detail.incidents} agentId={view.agent} />
-          ) : view.tab === "agents" ? (
+          ) : tab === "incidents" ? (
+            <UserIncidentsTable incidents={detail.incidents} />
+          ) : tab === "agents" ? (
             <UserAgentsTable agents={detail.agents} range={range} />
-          ) : view.tab === "credentials" ? (
+          ) : tab === "credentials" ? (
             <UserCredentialsTable credentials={detail.credentials} canManage={detail.canManage} />
           ) : (
             <UserAppsTable apps={detail.apps} intents={user.intents} range={range} />
