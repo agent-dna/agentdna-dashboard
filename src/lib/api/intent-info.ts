@@ -5,7 +5,6 @@ import { z } from "zod";
 import { apiGet } from "@/lib/api/client";
 import { listOf as list } from "@/lib/api/pages";
 import type { ApiResult } from "@/lib/api/types";
-import { env } from "@/env";
 import type { IntentFlow } from "@/lib/intent-page/flow";
 import { toIntentFlow } from "@/lib/intent-page/from-api";
 
@@ -101,5 +100,5 @@ export function getIntentInfo(intentID: string) {
 /** Everything the intent page shows. */
 export async function getIntentPage(intentID: string): Promise<ApiResult<IntentFlow>> {
   const result = await getIntentInfo(intentID);
-  return result.ok ? { ...result, data: toIntentFlow(result.data, env.ADNA_GATEWAY_DID) } : result;
+  return result.ok ? { ...result, data: toIntentFlow(result.data) } : result;
 }

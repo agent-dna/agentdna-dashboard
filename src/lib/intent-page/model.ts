@@ -1,7 +1,7 @@
 import type { Evidence, IntentInfo, Interaction } from "@/lib/api/intent-info";
 import { shortenId } from "@/lib/format";
 
-import { gatewayName, readGateway } from "./gateway";
+import { findGateway, gatewayName, readGateway } from "./gateway";
 import { edgeKey, type GraphItem, layOut, type NodeKind, pillGeometry } from "./graph";
 import { incidentTitle } from "./incident-titles";
 import { readMessage, shorten } from "./message";
@@ -79,9 +79,9 @@ function toEvidence(evidence: Evidence, from: string, to: string, caller: string
   };
 }
 
-/** `gatewayDID`: the ADNA Gateway. The app in front of it, and its checks, come from the evidence. */
-export function toIntentPage(info: IntentInfo, geometry = pillGeometry, gatewayDID?: string) {
+export function toIntentPage(info: IntentInfo, geometry = pillGeometry) {
   const steps = inOrder(info.interactions);
+  const gatewayDID = findGateway(steps.map(({ interaction }) => interaction));
   const gateway = readGateway(steps, gatewayDID);
   const appNames = new Map(info.apps.map((app) => [app.did, app.name]));
   const names = new Map<string, string>([[info.initiatorDID, info.initiatorName]]);

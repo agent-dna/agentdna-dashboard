@@ -24,8 +24,8 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
  * The intent page from the API's `intent-info`. The API doesn't send LHI scores, the person's
  * sign-in or the provenance record, so those are left out.
  */
-export function toIntentFlow(info: IntentInfo, gatewayDID?: string): IntentFlow {
-  const page = toIntentPage(info, cardGeometry, gatewayDID);
+export function toIntentFlow(info: IntentInfo): IntentFlow {
+  const page = toIntentPage(info, cardGeometry);
   const withKey = new Set(page.hops.flatMap((hop) => hop.keysTo));
   const statusLabels = { blocked: "Blocked", warning: "Warning" };
 

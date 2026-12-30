@@ -7,6 +7,7 @@ import { toIntentFlow } from "./from-api";
 import { testInfo } from "./test-info";
 
 const GATEWAY = "gateway-did";
+const nameOf = (did: string) => (did === GATEWAY ? "adna-gateway" : did);
 
 const evidence = (source: string, overrides: Partial<Evidence> = {}): Evidence => ({
   source,
@@ -38,16 +39,16 @@ const step = (
   interactionID: `Qm1-${place}`,
   type: "delegate",
   from,
-  fromName: from,
+  fromName: nameOf(from),
   to,
-  toName: to,
+  toName: nameOf(to),
   authEvidence,
   ...overrides,
 });
 
-const flowOf = (interactions: Interaction[], gatewayDID: string | undefined = GATEWAY) => {
+const flowOf = (interactions: Interaction[]) => {
   const info: IntentInfo = { ...testInfo, apps: [], interactions };
-  return toIntentFlow(info, gatewayDID);
+  return toIntentFlow(info);
 };
 
 describe("the ADNA Gateway", () => {
@@ -151,12 +152,20 @@ describe("the ADNA Gateway", () => {
           expect(Math.abs(card.x - other.x)).toBeGreaterThanOrEqual(292);
   });
 
-  it("changes nothing without the gateway's DID", () => {
-    const interactions = [step("1", "b", GATEWAY, onCall)];
-    const info: IntentInfo = { ...testInfo, apps: [], interactions };
-    const flow = toIntentFlow(info);
-    expect(flow.hops[0]!.legs).toBeUndefined();
+  it("is found by its checks, whatever its DID and name are", () => {
+    const flow = flowOf([step("1", "b", "new-did", onCall, { toName: "Renamed" })]);
+    expect(flow.nodes["new-did"]).toMatchObject({ kind: "gateway", name: "ADNA Gateway" });
+    expect(flow.hops[0]!.via).toBe("tool:abc");
+  });
+
+  it("is found by its name when there are no checks", () => {
+    const flow = flowOf([step("1", "new-did", "b", [], { fromName: "adna-gateway" })]);
+    expect(flow.nodes["new-did"]).toMatchObject({ kind: "gateway", name: "ADNA Gateway" });
+  });
+
+  it("isn't mistaken for another gateway", () => {
+    const flow = flowOf([step("1", "b", "other", [evidence("server_in")], { toName: "Gateway" })]);
     expect(flow.hops[0]!.checks!.kind).toBe("grade");
-    expect(flow.nodes[GATEWAY]!.name).toBe(GATEWAY);
+    expect(flow.nodes["other"]).toMatchObject({ kind: "agent", name: "Gateway" });
   });
 });

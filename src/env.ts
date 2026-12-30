@@ -14,8 +14,6 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     /** Dashboard API base URL, without a trailing slash. */
     AGENTDNA_API_URL: z.url().default("https://dashboard-dev.agentdna.io/api/dashboard/v1"),
-    /** DID of the ADNA Gateway. Without it, intents show that gateway like any other. */
-    ADNA_GATEWAY_DID: z.string().optional(),
   },
   client: {
     NEXT_PUBLIC_APP_URL: z.url().default("http://localhost:3000"),

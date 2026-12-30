@@ -19,6 +19,25 @@ const results: Record<string, CheckResult> = {
   warning: "warn",
   skipped: "skip",
 };
+/** What the gateway calls itself: "adna-gateway", "ADNA Gateway". */
+const ownName = /^adna[\s_-]?gateway$/i;
+
+/**
+ * The gateway's DID, which changes when it is set up again. Only the gateway reports checks, so it is
+ * the one that received a call with checks. Runs without any go by its name.
+ */
+export function findGateway(interactions: readonly Interaction[]): string | undefined {
+  const checked = interactions.find(({ authEvidence }) =>
+    authEvidence.some(({ checks }) => checks.length > 0),
+  );
+  if (checked) return checked.to;
+  for (const { from, fromName, to, toName } of interactions) {
+    if (ownName.test(toName.trim())) return to;
+    if (ownName.test(fromName.trim())) return from;
+  }
+  return undefined;
+}
+
 const resultOf = (status: string) => results[status] ?? "skip";
 const worstFirst: readonly CheckResult[] = ["fail", "warn", "ok", "skip"];
 

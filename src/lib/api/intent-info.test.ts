@@ -19,7 +19,6 @@ const evidence = {
 beforeEach(() => {
   vi.resetModules();
   vi.stubEnv("AGENTDNA_API_URL", "https://api.test/v1");
-  vi.stubEnv("ADNA_GATEWAY_DID", "gateway");
 });
 
 it.each([
