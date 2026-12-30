@@ -197,4 +197,8 @@ export function progressOf(items: readonly Check[], step: number | null): CheckP
   });
 }
 
+/** An app that receives no hop of its own, like the MCP in front of the gateway, runs no checks. */
+export const runsChecks = (flow: IntentFlow, node: string) =>
+  flow.nodes[node]?.kind !== "app" || flow.hops.some((hop) => hop.host === node);
+
 export const isProblem = (hop: FlowHop) => hop.status === "rejected" || hop.status === "incident";

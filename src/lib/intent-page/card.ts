@@ -1,6 +1,6 @@
 import { checks } from "@/config/checks";
 
-import { type FlowHop, type IntentFlow, isProblem } from "./flow";
+import { type FlowHop, type IntentFlow, isProblem, runsChecks } from "./flow";
 
 /** `none`: nothing happened yet. `quiet`: a warning that never stops a call. */
 export type Dot = "ok" | "fail" | "warn" | "quiet" | "none";
@@ -20,7 +20,7 @@ export type CardChip = {
 };
 
 export type CardState = {
-  /** Missing: the API doesn't say. */
+  /** Missing: the API doesn't say, or the node runs no checks. */
   check?: Dot;
   credential: Dot;
   chips: readonly CardChip[];
@@ -174,8 +174,8 @@ export function cardStateOf(flow: IntentFlow, key: string, upTo: number): CardSt
       const isStopped = flow.stopped?.node === key && flow.stopped.hop <= upTo;
       const problem = problemAt(key, hops);
       const time = responseTime(key, hops);
-      // A resource without an envelope of its own runs no checks.
-      const chips = hops.some((hop) => hop.host === key) ? gradeChip(key, hops) : [];
+      const hasChecks = runsChecks(flow, key);
+      const chips = hasChecks ? gradeChip(key, hops) : [];
       if (node.lhi && isReached)
         chips.push({
           before: "LHI ",
@@ -187,13 +187,15 @@ export function cardStateOf(flow: IntentFlow, key: string, upTo: number): CardSt
       else if (time !== undefined) chips.push({ icon: "time", after: formatSeconds(time) });
       return {
         ...nothing,
-        check: !isReached
-          ? "none"
-          : isStopped || problem?.tone === "red"
-            ? "fail"
-            : problem
-              ? "warn"
-              : "ok",
+        check: !hasChecks
+          ? undefined
+          : !isReached
+            ? "none"
+            : isStopped || problem?.tone === "red"
+              ? "fail"
+              : problem
+                ? "warn"
+                : "ok",
         credential: node.hasKey && isReached && !isStopped ? "ok" : "none",
         chips,
         banner: problem,

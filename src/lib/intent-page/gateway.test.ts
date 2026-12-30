@@ -4,6 +4,7 @@ import type { Evidence, IntentInfo, Interaction } from "@/lib/api/intent-info";
 
 import { cardStateOf, ringedNodes } from "./card";
 import { toIntentFlow } from "./from-api";
+import { reducePlayback, startPlayback } from "./playback";
 import { testInfo } from "./test-info";
 
 const GATEWAY = "gateway-did";
@@ -96,6 +97,17 @@ describe("the ADNA Gateway", () => {
     expect(flow.nodes[GATEWAY]).toMatchObject({ kind: "gateway", name: "ADNA Gateway" });
     expect(flow.nodes["tool:abc"]!.x).toBeLessThan(flow.nodes[GATEWAY]!.x);
     expect(flow.apps).toEqual(["Support MCP"]);
+  });
+
+  it("is the only card with its checks, not the app in front of it or the one it calls", () => {
+    const flow = flowOf([step("1.1", "a", "b"), step("1.2", "b", GATEWAY, onCall)]);
+    expect(cardStateOf(flow, GATEWAY, 2).check).toBe("fail");
+    for (const node of ["tool:abc", "host:api.pay.test"]) {
+      expect(cardStateOf(flow, node, 2).check).toBeUndefined();
+      const start = startPlayback(flow, false);
+      const opened = reducePlayback({ flow, isStill: true }, start, { type: "node", node });
+      expect(opened).toMatchObject({ node, hop: 2, isOpen: true, host: null });
+    }
   });
 
   it("finds the same on the evidence of the gateway's own envelope", () => {

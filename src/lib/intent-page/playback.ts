@@ -1,4 +1,4 @@
-import { countSteps, type FlowHop, type IntentFlow } from "./flow";
+import { countSteps, type FlowHop, type IntentFlow, runsChecks } from "./flow";
 
 export type Speed = 0.5 | 1 | 2;
 export const speedLabels: Record<Speed, string> = { 0.5: "Slow", 1: "Normal", 2: "Fast" };
@@ -154,9 +154,9 @@ export function reducePlayback(
       if (state.node === action.node)
         return { ...stop(state), node: null, host: null, isOpen: false };
       const hop = hopOfNode(flow, action.node);
-      return hop
-        ? { ...open(hop.n, action.node), node: action.node }
-        : { ...state, node: action.node };
+      // The checks of a call that only passes through a node open in the card that ran them.
+      const host = runsChecks(flow, action.node) ? action.node : null;
+      return hop ? { ...open(hop.n, host), node: action.node } : { ...state, node: action.node };
     }
     case "close":
       return { ...stop(state), isOpen: false };
