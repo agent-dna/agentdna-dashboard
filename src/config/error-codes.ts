@@ -4,8 +4,8 @@ import type { CheckKey, RiskKey } from "./checks";
 export function checkOfCode(code: number): CheckKey | null {
   if (code === 1001) return "safe";
   if (code >= 2000 && code < 3000) return "grade";
-  // 91xx: the CBAC service didn't give a verdict.
-  if ((code >= 3000 && code < 4000) || (code >= 9100 && code < 9200)) return "cbac";
+  // 90xx: the CBAC service failed. 91xx: it didn't give a verdict.
+  if ((code >= 3000 && code < 4000) || (code >= 9000 && code < 9200)) return "cbac";
   return null;
 }
 

@@ -21,7 +21,7 @@ const intent = (change: Partial<Intent>): Intent => ({
   ...change,
 });
 
-const low = { code: 3408, title: "Advisory only", severity: "Warning" };
+const low = { code: 5104, title: "No auth or weak auth", severity: "Low" };
 const high = { code: 5107, title: "Stale key", severity: "High" };
 
 const blocked = intent({ intentID: "blocked", threatDetected: true, warnings: [low, high] });

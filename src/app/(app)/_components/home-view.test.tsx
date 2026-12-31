@@ -14,8 +14,8 @@ vi.mock("@/components/workspace/actions", () => ({ searchWorkspace: vi.fn() }));
 const incident = (id: string, change: Partial<HomeIncident>): HomeIncident => ({
   id,
   intentId: `intent-${id}`,
-  error: "LLM Deny",
-  category: "3407",
+  error: "Task Misaligned",
+  category: "3205",
   severity: "H",
   prompt: "Pay the invoice",
   minutesAgo: 10,
@@ -27,7 +27,7 @@ const report: HomeReport = {
   intents: { successful: 9, withIncident: 1 },
   incidents: 3,
   incidentCategories: [
-    { key: "3407", label: "LLM Deny", count: 2 },
+    { key: "3205", label: "Task Misaligned", count: 2 },
     { key: "1001", label: "Whitelist Error", count: 1 },
   ],
   latestIncidents: [

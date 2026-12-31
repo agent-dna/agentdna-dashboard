@@ -45,8 +45,8 @@ const intents = [
 const threats = [
   threat("i1", 1, 1001),
   threat("i1b", 3, 4001),
-  threat("i3", 30, 3407),
-  threat("old", 60, 3407),
+  threat("i3", 30, 3205),
+  threat("old", 60, 3205),
 ];
 
 const resource = (name: string) => ({
@@ -86,7 +86,7 @@ const fetchMock = vi.fn<typeof fetch>(async (input) => {
     }),
     "/top-threats": () => [
       { threat_code: "1001", severity: "Critical" },
-      { threat_code: "3407", severity: "High" },
+      { threat_code: "3205", severity: "High" },
     ],
     "/agents-list": () => ({
       ...paged("agentsList", [], url),

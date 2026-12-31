@@ -85,7 +85,7 @@ describe("IntentView", () => {
     await userEvent.click(screen.getByTitle("Open hop 3"));
     const incident = within(screen.getByRole("button", { name: /^Gateway, / }));
     expect(incident.getByText("Failed · CBAC")).toBeInTheDocument();
-    expect(incident.getByText("Drift Deny")).toBeInTheDocument();
+    expect(incident.getByText("Policy Deny Rule (Pattern)")).toBeInTheDocument();
     expect(incident.getByText("Not what was asked")).toBeInTheDocument();
 
     await userEvent.click(row(/Sam → Pay Agent/));

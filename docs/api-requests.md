@@ -68,8 +68,8 @@ t.did`. `GetUsersByOrg` has the same problem for users without a DID: `ORDER BY 
 ## 5. Questions
 
 - `/agent-lhi-scores` and `/tool-agent-scores`: are scores 0–1 or 0–100? They are shown as they arrive.
-- Codes 3201, 3302, 3404 and 3406 are titled "Allow" but are stored as threats, so every incident count includes
-  them. `handler/observability.go` calls that a bug. Should they count?
+- CBAC codes 3301 and 3302 (before: 3201, 3302, 3404 and 3406) mean the call was allowed. If they are stored as
+  threats, as the old ones were, every incident count includes them. `handler/observability.go` calls that a bug. Should they count?
 
 ## 6. Security, for the API's owner
 

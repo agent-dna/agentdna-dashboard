@@ -83,11 +83,11 @@ const codes = [
   [1001, "Whitelist Error", "Critical"],
   [2001, "COCA Verification Failed (Light)", "Low"],
   [2003, "COCA Verification Failed (Boundary)", "Medium"],
-  [3101, "Check 1: Drift Deny", "Medium"],
-  [3407, "Tier 3: LLM Deny", "High"],
+  [3101, "Policy Deny Rule (Pattern)", "Critical"],
+  [3205, "Task Misaligned", "Critical"],
   [4001, "MCP Tool Exec Error", "High"],
 ];
-const flaggedCodes = [1001, 2001, 2003, 3101, 3407];
+const flaggedCodes = [1001, 2001, 2003, 3101, 3205];
 const warningTitles = { 5101: "Call to a new host / unknown", 5104: "No auth or weak auth" };
 const resources = tools.map(({ toolName }, n) => ({
   resourceID: `https://api.${toolName.toLowerCase().replace(" ", "")}.example`,

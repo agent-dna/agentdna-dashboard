@@ -98,7 +98,10 @@ describe("toIntentPage", () => {
       [5, "incident", "full"],
     ]);
     expect(page).toMatchObject({ result: "blocked", defHop: 5, prompt: "Refund order 1", T: 4 });
-    expect(page.callout).toMatchObject({ title: "Incident · Drift Deny at hop 5", hop: 5 });
+    expect(page.callout).toMatchObject({
+      title: "Incident · Policy Deny Rule (Pattern) at hop 5",
+      hop: 5,
+    });
     expect(page.hops[0]!.desc).toBe("“Refund order 1”");
     expect(page.hops[2]!.text).toBe("Gateway allowed POST /pay/refunds");
 
