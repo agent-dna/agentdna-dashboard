@@ -5,17 +5,17 @@ import { z } from "zod";
 
 import { type RiskKey, riskKeys } from "@/config/checks";
 import { levelOfRisk } from "@/config/error-codes";
-import { getAccount } from "@/lib/api/account";
+import { getAccount, ownId } from "@/lib/api/account";
 import { type ActiveUser, getActiveUsers, getActivityPaths } from "@/lib/api/activity";
 import { apiGet } from "@/lib/api/client";
-import { getIntentsSince, type Intent } from "@/lib/api/intents";
+import { getAgentIntentsSince, getIntentsSince, type Intent } from "@/lib/api/intents";
 import { getNow } from "@/lib/api/now";
 import { listOf } from "@/lib/api/pages";
 import { getPeople, nameOfDid, type Person, personByDid } from "@/lib/api/people";
 import { type AgentRecord, getAgentRecords } from "@/lib/api/registry";
 import { getThreatsSince, groupThreats, severityCounts, type Threat } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
-import { percentOf } from "@/lib/format";
+import { percentOf, realDid, shortenId } from "@/lib/format";
 import {
   ALL_TIME,
   countPerSlot,
@@ -74,6 +74,8 @@ export type ErrorCode = {
 export type UserIntent = {
   id: string;
   prompt: string;
+  /** Their own name, or whoever used an agent they deployed. */
+  startedBy: string;
   apps: string[];
   interactions: number;
   incidents: number;
@@ -130,8 +132,9 @@ export type UserDetail = {
   apps: { id: string; name: string; intents: number; agents: number }[];
   /** Since the beginning, not per range. */
   credentials: UserCredential[];
-  /** Newest first, like `incidents`. */
+  /** They started it, or an agent they deployed took part. Newest first. */
   intents: UserIntent[];
+  /** Of the intents they started, newest first. */
   incidents: UserIncident[];
 };
 
@@ -249,7 +252,7 @@ const getSources = cache(async (period: Period): Promise<ApiResult<UserSources>>
         ...threats.data.items.map(({ time }) => time),
       ]),
       now,
-      viewer: { email: account.data.email, isAdmin: account.data.is_admin },
+      viewer: { email: ownId(account.data), isAdmin: account.data.is_admin },
     },
   };
 });
@@ -263,7 +266,12 @@ export async function getUsers(period: Period): Promise<ApiResult<UserList>> {
 const credentialStatus = z.enum(["active", "flagged", "compromised"]);
 const userInfoSchema = z.object({
   user: z.object({
-    dids: listOf(z.string()),
+    /** All of them, also those they no longer use. */
+    dids: listOf(z.string()).transform((dids) => dids.filter(realDid)),
+    userID: z.string().transform(realDid),
+    email: z.string(),
+    displayName: z.string(),
+    createdAt: z.string(),
     status: z.union([z.boolean(), z.string()]).nullish(),
   }),
   applicationsInteracted: listOf(
@@ -289,51 +297,98 @@ export type UserInfo = z.infer<typeof userInfoSchema>;
 /** The most the API sends at once. */
 const MAX_CREDENTIALS = 100;
 
-/** Everything one user's page shows for a date range. Only an admin may open somebody else's. */
-export async function getUser(id: string, period: Period): Promise<ApiResult<UserDetail>> {
-  const [info, sources, paths] = await Promise.all([
+async function getUserInfo(id: string): Promise<ApiResult<UserInfo>> {
+  const query = { credentialsPageSize: MAX_CREDENTIALS };
+  const [account, info] = await Promise.all([
+    getAccount(),
     apiGet(
       "/user-info",
-      {
-        ...(id.includes("@") ? { email: id } : { userID: id }),
-        credentialsPageSize: MAX_CREDENTIALS,
-      },
+      { ...(id.includes("@") ? { email: id } : { userID: id }), ...query },
       userInfoSchema,
     ),
+  ]);
+  if (info.ok || info.error !== "not_found" || !account.ok) return info;
+  // Admins are kept apart from the users, unless they are one too.
+  const { is_admin, email, did } = account.data;
+  if (!is_admin || !realDid(did) || (id !== email && id !== did)) return info;
+  const admin = await apiGet(`/admins/${encodeURIComponent(did)}`, query, userInfoSchema);
+  if (!admin.ok) return admin;
+  const { user } = admin.data;
+  return { ...admin, data: { ...admin.data, user: { ...user, email: ownId(account.data) } } };
+}
+
+/** The people with all DIDs of the one the info is about, who is added when the list doesn't have them. */
+export function withPerson(people: readonly Person[], { user }: Pick<UserInfo, "user">): Person[] {
+  const { email, userID, displayName, createdAt } = user;
+  const known = people.find((person) => person.email === email);
+  const dids = [...new Set([...(userID ? [userID] : []), ...(known?.dids ?? []), ...user.dids])];
+  if (known) return people.map((person) => (person === known ? { ...known, dids } : person));
+  return [
+    ...people,
+    {
+      userID,
+      email,
+      userName: displayName,
+      name: displayName || email,
+      createdAt,
+      dids,
+      totalIntents: 0,
+      totalThreats: 0,
+      accessAgentCount: 0,
+    },
+  ];
+}
+
+/** Everything one user's page shows for a date range. Only an admin may open somebody else's. */
+export async function getUser(id: string, period: Period): Promise<ApiResult<UserDetail>> {
+  const [info, loaded, paths] = await Promise.all([
+    getUserInfo(id),
     getSources(period),
     getActivityPaths(period),
   ]);
   if (!info.ok) return info;
-  if (!sources.ok) return sources;
+  if (!loaded.ok) return loaded;
   if (!paths.ok) return paths;
 
-  const list = toUserList(sources.data);
+  const sources = { ...loaded.data, people: withPerson(loaded.data.people, info.data) };
+  const list = toUserList(sources);
   const ranked = list.users
     .filter((user) => user.isVisible)
     .toSorted((a, b) => b.incidents - a.incidents);
-  const index = ranked.findIndex((user) => user.id === id || user.dids.includes(id));
+  const index = ranked.findIndex((user) => user.email === info.data.user.email);
   const user = ranked[index];
   if (!user) return { ok: false, error: "not_found" };
 
+  const { start } = loadFrom(period, sources.now);
+  const agentIntents = await Promise.all(
+    sources.agents
+      .filter(({ deployer }) => user.dids.includes(deployer))
+      .map(({ agentID }) => getAgentIntentsSince(agentID, start)),
+  );
   const pathsOfUser = paths.data.filter((path) => user.dids.includes(path.user.did));
   const throughAgents = (app: string) =>
     new Set(pathsOfUser.filter((path) => path.app?.did === app).map((path) => path.agent.did)).size;
 
   return {
-    ...sources,
+    ...loaded,
     data: {
-      ...toUserActivity(user, sources.data),
+      ...toUserActivity(
+        user,
+        sources,
+        // Without one of them the page still has the intents they started.
+        agentIntents.flatMap((result) => (result.ok ? result.data.items : [])),
+      ),
       user,
       isAllowed: typeof info.data.user.status === "boolean" ? info.data.user.status : null,
-      canManage: sources.data.viewer.isAdmin,
+      canManage: sources.viewer.isAdmin,
       position: {
         index,
         total: ranked.length,
         previous: ranked[index - 1]?.id ?? null,
         next: ranked[index + 1]?.id ?? null,
       },
-      apps: appsOf(user, sources.data).map((app) => ({ ...app, agents: throughAgents(app.id) })),
-      credentials: toCredentials(info.data, sources.data.now),
+      apps: appsOf(user, sources).map((app) => ({ ...app, agents: throughAgents(app.id) })),
+      credentials: toCredentials(info.data, sources.now),
     },
   };
 }
@@ -355,9 +410,18 @@ function appsOf(user: User, sources: UserSources) {
 }
 
 /** What the user did in the range, and what went wrong. */
-export function toUserActivity(user: User, sources: UserSources) {
+export function toUserActivity(
+  user: User,
+  sources: UserSources,
+  /** Those that agents they deployed took part in. */
+  agentIntents: readonly Intent[] = [],
+) {
   const { agents, threats, times, now, people } = sources;
-  const own = intentsInRange(user, sources);
+  const involved = new Map(
+    [...intentsInRange(user, sources), ...agentIntents]
+      .filter((intent) => isWithin(times, Date.parse(intent.startedAt)))
+      .map((intent) => [intent.intentID, intent]),
+  );
   const current = threats.filter(
     (threat) => isWithin(times, threat.time) && startedBy(user, threat.intent),
   );
@@ -419,14 +483,19 @@ export function toUserActivity(user: User, sources: UserSources) {
         };
       })
       .sort((a, b) => b.calls - a.calls || b.incidents - a.incidents),
-    intents: own.map((intent): UserIntent => ({
-      id: intent.intentID,
-      prompt: intent.titleFull || "No prompt recorded",
-      apps: intent.apps.map((app) => app.name || app.did),
-      interactions: intent.interactionsCount,
-      incidents: intent.threatCount,
-      minutesAgo: minutesSince(intent.startedAt, now),
-    })),
+    intents: [...involved.values()]
+      .map((intent): UserIntent => ({
+        id: intent.intentID,
+        prompt: intent.titleFull || "No prompt recorded",
+        startedBy: startedBy(user, intent)
+          ? user.name
+          : intent.initiatorName || shortenId(intent.initiatorDID),
+        apps: intent.apps.map((app) => app.name || app.did),
+        interactions: intent.interactionsCount,
+        incidents: intent.threatCount,
+        minutesAgo: minutesSince(intent.startedAt, now),
+      }))
+      .sort((a, b) => a.minutesAgo - b.minutesAgo),
     incidents,
   };
 }
@@ -446,7 +515,10 @@ function toTrend(threats: readonly Threat[], times: PeriodTimes): UserDetail["tr
   });
 }
 
-export function toCredentials(info: UserInfo, now: number): UserCredential[] {
+export function toCredentials(
+  info: Pick<UserInfo, "applicationsInteracted" | "credentials">,
+  now: number,
+): UserCredential[] {
   return info.credentials.list.map((credential) => ({
     id: credential.credentialID,
     method: credential.authMethod,

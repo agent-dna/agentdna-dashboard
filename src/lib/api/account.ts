@@ -17,3 +17,6 @@ export type Account = z.infer<typeof accountSchema>;
 
 /** Who is signed in. `is_admin` decides which changes a page offers; the API checks it again. */
 export const getAccount = cache(() => apiGet("/session", {}, accountSchema));
+
+/** What the signed-in person's own page is found by. Not every admin has an email address. */
+export const ownId = ({ email, did }: Account) => email || did;

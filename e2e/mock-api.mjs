@@ -421,6 +421,82 @@ const appsOf = (rows, dids) => {
 const missing = (what) => ({ status: 404, message: `${what} not found` });
 const ok = (data, message = "") => ({ status: 200, data, message });
 
+/** The admin who is signed in. Not one of the users, and never started an intent. */
+const admin = {
+  userID: did("adm", 0),
+  email: "admin@example.com",
+  userName: "Alex Admin",
+  createdAt: users[0].createdAt,
+  isActive: true,
+};
+
+/** What `/user-info` and `/admins/:id` answer with. */
+function accountInfo(user, query) {
+  const own = new Set(
+    intents.filter((i) => user.userID && i.user.userID === user.userID).map((i) => i.intentID),
+  );
+  const mine = (row) => own.has(row.intentID);
+  const rows = interactions.filter(mine);
+  const deployed = agents.filter((agent) => user.userID && agent.deployer === user.userID);
+  return ok({
+    user: {
+      userID: user.userID,
+      dids: user.userID ? [user.userID] : [],
+      email: user.email,
+      userName: user.email,
+      displayName: user.userName,
+      createdAt: user.createdAt,
+      lastActive: rows[0] ? iso(rows[0].time) : null,
+      isActive: rows.length > 0,
+      status: user.isActive,
+      accessAgentCount: 2,
+      totalInteractions: rows.length,
+      totalThreats: countThreats(rows),
+      totalIntents: own.size,
+      totalAgentsDeployed: deployed.length,
+    },
+    intents: paged(intentsWith(mine), query, "list", "intents"),
+    threats: paged(rows.filter((row) => row.code).map(toInteraction), query, "list", "threats"),
+    agents: paged(
+      deployed.map((agent) => {
+        const row = agentRow(agent);
+        return {
+          agentDID: agent.agentID,
+          agentName: agent.agentName,
+          status: "active",
+          created: Date.parse(agent.createdAt) / 1000,
+          totalInteractions: row.totalInteractions,
+          totalThreats: row.totalThreats,
+        };
+      }),
+      query,
+      "list",
+      "agents",
+    ),
+    apps: paged(
+      appCredentials(mine).map(({ index, rows: calls, intents: ids }) => ({
+        appDID: tools[index].toolDID,
+        appName: tools[index].toolName,
+        totalInteractions: calls.length,
+        totalThreats: countThreats(calls),
+        intentsCount: ids.length,
+        lastUsed: iso(calls[0].time),
+      })),
+      query,
+      "list",
+      "apps",
+    ),
+    applicationsInteracted: applicationAccess(mine),
+    credentials: paged(
+      presented(mine),
+      query,
+      "list",
+      "credentials",
+      Number(query.get("credentialsPageSize")) || 10,
+    ),
+  });
+}
+
 const get = {
   "/session": (_, isAdmin) =>
     ok({
@@ -453,69 +529,7 @@ const get = {
       (u) => u.email === query.get("email") || (u.userID && u.userID === query.get("userID")),
     );
     if (!user) return missing("user");
-    const own = new Set(
-      intents.filter((i) => user.userID && i.user.userID === user.userID).map((i) => i.intentID),
-    );
-    const mine = (row) => own.has(row.intentID);
-    const rows = interactions.filter(mine);
-    const deployed = agents.filter((agent) => user.userID && agent.deployer === user.userID);
-    return ok({
-      user: {
-        userID: user.userID,
-        dids: user.userID ? [user.userID] : [],
-        email: user.email,
-        userName: user.email,
-        displayName: user.userName,
-        createdAt: user.createdAt,
-        lastActive: rows[0] ? iso(rows[0].time) : null,
-        isActive: rows.length > 0,
-        status: user.isActive,
-        accessAgentCount: 2,
-        totalInteractions: rows.length,
-        totalThreats: countThreats(rows),
-        totalIntents: own.size,
-        totalAgentsDeployed: deployed.length,
-      },
-      intents: paged(intentsWith(mine), query, "list", "intents"),
-      threats: paged(rows.filter((row) => row.code).map(toInteraction), query, "list", "threats"),
-      agents: paged(
-        deployed.map((agent) => {
-          const row = agentRow(agent);
-          return {
-            agentDID: agent.agentID,
-            agentName: agent.agentName,
-            status: "active",
-            created: Date.parse(agent.createdAt) / 1000,
-            totalInteractions: row.totalInteractions,
-            totalThreats: row.totalThreats,
-          };
-        }),
-        query,
-        "list",
-        "agents",
-      ),
-      apps: paged(
-        appCredentials(mine).map(({ index, rows: calls, intents: ids }) => ({
-          appDID: tools[index].toolDID,
-          appName: tools[index].toolName,
-          totalInteractions: calls.length,
-          totalThreats: countThreats(calls),
-          intentsCount: ids.length,
-          lastUsed: iso(calls[0].time),
-        })),
-        query,
-        "list",
-        "apps",
-      ),
-      applicationsInteracted: applicationAccess(mine),
-      credentials: paged(
-        presented(mine),
-        query,
-        "list",
-        "credentials",
-        Number(query.get("credentialsPageSize")) || 10,
-      ),
-    });
+    return accountInfo(user, query);
   },
   "/agents-list": (query) => ok(paged(agents.map(agentRow), query, "agentsList")),
   "/agent-info": (query) => {
@@ -1102,6 +1116,11 @@ createServer(async (request, response) => {
     if (publicPost.signsIn && result.status === 200)
       headers["Set-Cookie"] = session(publicPost.signsIn);
   } else if (!token) result = { status: 401, message: "not logged in" };
+  else if (request.method === "GET" && url.pathname.startsWith("/admins/"))
+    result =
+      decodeURIComponent(url.pathname.slice("/admins/".length)) === admin.userID
+        ? accountInfo(admin, url.searchParams)
+        : missing("admin");
   else if (request.method === "GET") {
     result = get[url.pathname]?.(url.searchParams, isAdmin) ?? missing("endpoint");
     const from = url.searchParams.get("from");

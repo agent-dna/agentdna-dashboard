@@ -65,3 +65,9 @@ export const initialsOf = (name: string) =>
     .map((word) => word[0]!.toUpperCase())
     .filter((_, index, all) => index === 0 || index === all.length - 1)
     .join("");
+
+/** The API stores these for a person who has no DID yet. Several people share them. */
+const placeholderDids = new Set(["none", "default-id"]);
+
+/** The DID, or "" when it only stands in for a missing one. */
+export const realDid = (did: string) => (placeholderDids.has(did) ? "" : did);

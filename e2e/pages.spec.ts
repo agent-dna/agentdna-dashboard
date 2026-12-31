@@ -156,3 +156,24 @@ for (const path of ["/incidents", "/agents", "/tools", "/users", "/observability
     await expect(page.getByText(/from \d+ \w+ – \d+ \w+/).first()).toBeVisible();
     await expect(page.getByText(/^Couldn’t load|^Custom dates don’t/)).toHaveCount(0);
   });
+
+test("a profile takes all time and two dates, and shows who started an intent", async ({
+  context,
+  page,
+}) => {
+  await context.clearCookies();
+  await signIn(context, "member");
+  await page.goto("/users/maya%40example.com");
+  const range = page.getByRole("group", { name: "Date range" });
+  await expect(range.getByRole("button", { name: "All time" })).toBeVisible();
+  // Maya deployed agents that other people use.
+  await expect(page.getByText("Started by").first()).toBeVisible();
+  const names = page.getByRole("tabpanel", { name: "Intents" }).getByRole("row");
+  await expect(names.filter({ hasText: /Dana Kim|Tom Becker|Ines Costa/ }).first()).toBeVisible();
+
+  await range.getByRole("button", { name: "All time" }).click();
+  await page.getByRole("button", { name: "Last 14 days" }).click();
+  await page.getByRole("button", { name: "Apply range" }).click();
+  await expect(page).toHaveURL(/maya%40example\.com\?from=.+&to=.+/);
+  await expect(page.getByRole("heading", { level: 1, name: "Maya Singh" })).toBeVisible();
+});

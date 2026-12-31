@@ -6,6 +6,7 @@ import { z } from "zod";
 import { apiGet } from "@/lib/api/client";
 import { listOf } from "@/lib/api/pages";
 import type { ApiResult } from "@/lib/api/types";
+import { realDid } from "@/lib/format";
 import type { Period } from "@/lib/routes";
 
 /** These endpoints take any page size. */
@@ -81,7 +82,9 @@ export const getActiveUsers = cache(async (period: Period): Promise<ApiResult<Ac
     { pageSize: EVERYTHING },
     z.object({ usersList: listOf(activeUserSchema) }),
   );
-  return result.ok ? { ...result, data: result.data.usersList } : result;
+  return result.ok
+    ? { ...result, data: result.data.usersList.filter(({ userDID }) => realDid(userDID)) }
+    : result;
 });
 
 /** Every combination of person, first agent and app, over all intents. */

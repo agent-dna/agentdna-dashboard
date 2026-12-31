@@ -4,13 +4,14 @@ import { cache } from "react";
 import { z } from "zod";
 
 import { getAllPages } from "@/lib/api/pages";
+import { realDid } from "@/lib/format";
 
 const agentRecordSchema = z.object({
   agentID: z.string(),
   agentName: z.string(),
   createdAt: z.string(),
-  /** DID of the person who deployed it. */
-  deployer: z.string(),
+  /** DID of the person who deployed it. Empty when nobody is recorded. */
+  deployer: z.string().transform(realDid),
   policy: z.string(),
   /** Since it was created, not per date range. */
   totalInteractions: z.number(),

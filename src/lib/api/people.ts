@@ -6,12 +6,12 @@ import { z } from "zod";
 import { getActiveUsers } from "@/lib/api/activity";
 import { getAllPages } from "@/lib/api/pages";
 import type { ApiResult } from "@/lib/api/types";
-import { shortenId } from "@/lib/format";
+import { realDid, shortenId } from "@/lib/format";
 import { ALL_TIME } from "@/lib/ranges";
 
 const personSchema = z.object({
   /** Empty for a person without a DID. */
-  userID: z.string(),
+  userID: z.string().transform(realDid),
   email: z.string(),
   userName: z.string(),
   createdAt: z.string(),

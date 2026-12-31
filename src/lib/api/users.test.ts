@@ -8,7 +8,7 @@ import type { UserSources } from "./users";
 
 vi.mock("server-only", () => ({}));
 
-const { toCredentials, toUserActivity, toUserList } = await import("./users");
+const { toCredentials, toUserActivity, toUserList, withPerson } = await import("./users");
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 20, 12);
@@ -160,7 +160,6 @@ it("names the applications a credential was used for", () => {
   expect(
     toCredentials(
       {
-        user: { dids: [], status: true },
         applicationsInteracted: [
           { applicationName: "Mail", credentials: [{ credentialID: "c1" }] },
           { applicationName: "Files", credentials: [] },
@@ -179,4 +178,28 @@ it("names the applications a credential was used for", () => {
       lastUsedMinutesAgo: null,
     },
   ]);
+});
+
+it("shows intents of agents the user deployed, with who started them", () => {
+  const [dana] = toUserList(sources).users;
+  if (!dana) throw new Error("no user");
+  const used = { ...job, initiatorName: "Eve" };
+  const activity = toUserActivity(dana, sources, [used, a, old]);
+  expect(activity.intents.map(({ id, startedBy }) => `${id} ${startedBy}`).toSorted()).toEqual([
+    "a Dana",
+    "b Dana",
+    "job Eve",
+  ]);
+  // Their own incidents stay their own.
+  expect(activity.incidents).toHaveLength(2);
+});
+
+it("adds DIDs the list leaves out, and people it doesn't have", () => {
+  const info = (email: string, dids: string[]) => ({
+    user: { email, dids, userID: dids[0] ?? "", displayName: "Ada", createdAt: daysAgo(1) },
+  });
+  const [dana] = withPerson(sources.people, info("dana@corp.test", ["did:dana", "did:first"]));
+  expect(dana?.dids).toEqual(["did:dana", "did:dana2", "did:first"]);
+  const people = withPerson(sources.people, info("ada@corp.test", ["did:ada"]));
+  expect(people.at(-1)).toMatchObject({ name: "Ada", email: "ada@corp.test", dids: ["did:ada"] });
 });

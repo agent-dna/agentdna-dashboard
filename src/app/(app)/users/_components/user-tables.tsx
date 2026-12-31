@@ -108,6 +108,17 @@ const intentColumns: GridColumn<UserIntent>[] = [
     cell: ({ apps }) => <AppsCell apps={apps} />,
   },
   {
+    id: "by",
+    header: "Started by",
+    width: "148px",
+    tip: "Them, or someone who used an agent they deployed.",
+    cell: ({ startedBy }) => (
+      <span className="fa-el" title={startedBy}>
+        {startedBy}
+      </span>
+    ),
+  },
+  {
     id: "inter",
     header: "Interactions",
     width: "112px",
@@ -162,6 +173,13 @@ const intentProps = (rows: readonly UserIntent[]): PropMap<UserIntent> => ({
     options: optionsOf(rows.flatMap(({ apps }) => apps)),
     tag: appTag,
   },
+  by: {
+    type: "select",
+    label: "Started by",
+    icon: "user",
+    get: ({ startedBy }) => [startedBy],
+    options: optionsOf(rows.map(({ startedBy }) => startedBy)),
+  },
   inter: {
     type: "number",
     label: "Interactions",
@@ -185,7 +203,7 @@ export function UserIntentsTable({ intents }: { intents: UserIntent[] }) {
       props={intentProps(intents)}
       sorts={intentSorts}
       defaultSort={{ key: "time", direction: 1 }}
-      searchText={({ id, prompt, apps }) => [id, prompt, ...apps].join(" ")}
+      searchText={({ id, prompt, startedBy, apps }) => [id, prompt, startedBy, ...apps].join(" ")}
       searchLabel="Search intents"
       onRowOpen={(intent) => openIntent(intent.id)}
       emptyText="No intents in this period"
