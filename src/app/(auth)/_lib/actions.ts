@@ -1,5 +1,7 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
+
 import { z } from "zod";
 
 import { type Credentials, signIn } from "@/lib/api/session";
@@ -35,19 +37,23 @@ export async function sendSignInCode(to: string) {
 const accountSchema = z.object({
   name: z.string().trim().min(1).max(200),
   email,
-  password: newPassword,
 });
 
 /**
- * Creates a member's account and signs in with it. `created`: the account is there, but signing in failed.
+ * Creates a member's account and emails a code to confirm the address. Until `confirmAccount`, the account has
+ * a random password that nobody knows, so it is no use to someone who can't read that mailbox.
+ * `isSent: false`: the account is there, but the code didn't go out.
  */
 export async function createAccount(user: z.infer<typeof accountSchema>) {
   const parsed = accountSchema.safeParse(user);
-  if (!parsed.success) return "invalid";
-  const error = await account.registerUser({ ...parsed.data, orgID: ORG_ID });
-  if (error) return error;
-  const { email, password } = parsed.data;
-  if (await signIn({ email, password })) return "created";
+  if (!parsed.success) return { error: "invalid" } as const;
+  const password = randomBytes(32).toString("base64url");
+  const error = await account.registerUser({ ...parsed.data, password, orgID: ORG_ID });
+  if (error) return { error };
+  const sent = await account.sendResetCode(parsed.data.email);
+  return sent.error
+    ? ({ isSent: false, retryAfter: 0 } as const)
+    : ({ isSent: true, retryAfter: sent.retryAfter } as const);
 }
 
 export async function sendResetCode(to: string) {
@@ -61,4 +67,15 @@ export async function resetPassword(reset: z.infer<typeof resetSchema>) {
   const parsed = resetSchema.safeParse(reset);
   if (!parsed.success) return "invalid";
   return account.resetPassword(parsed.data.email, parsed.data.code, parsed.data.password);
+}
+
+/**
+ * Confirms a new account's email with the code, sets the password its owner chose, and signs in.
+ * `created`: the account is ready, but signing in failed.
+ */
+export async function confirmAccount(confirmation: z.infer<typeof resetSchema>) {
+  const error = await resetPassword(confirmation);
+  if (error) return error;
+  const { email, password } = resetSchema.parse(confirmation);
+  if (await signIn({ email, password })) return "created";
 }

@@ -175,8 +175,9 @@ without the session cookie to `/login` (every page route; not `/login`, `/signup
 checks that the cookie exists. In Playwright, `signIn(context)` from `e2e/helpers.ts` sets one for the mock API.
 
 `/login` and `/signup` are one screen, [`src/app/(auth)`](<src/app/(auth)>). Members sign in with an emailed code or a
-password, admins with a username and password. New accounts join `AGENT_DNA_BETA`. The API can't check a code at sign-up
-yet, so the design's "Confirm email" step is left out.
+password, admins with a username and password. New accounts join `AGENT_DNA_BETA`. The API has no
+code for sign-up, so "Confirm your email" uses the password-reset one: the account starts with a random password, and
+gets the chosen one with the right code.
 
 ## Environment variables
 

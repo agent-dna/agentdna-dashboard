@@ -2,10 +2,11 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { createAccount, sendSignInCode, startSession } from "../_lib/actions";
+import { confirmAccount, createAccount, sendSignInCode, startSession } from "../_lib/actions";
 import { AuthScreen } from "./auth-screen";
 
 vi.mock("../_lib/actions", () => ({
+  confirmAccount: vi.fn(),
   createAccount: vi.fn(),
   resetPassword: vi.fn(),
   sendResetCode: vi.fn(),
@@ -53,7 +54,7 @@ it("asks again for the email when the code's address is opened directly", () => 
 });
 
 it("checks a new account before sending it", async () => {
-  vi.mocked(createAccount).mockResolvedValue("taken");
+  vi.mocked(createAccount).mockResolvedValue({ error: "taken" });
   const user = open("/signup");
   await user.type(screen.getByLabelText("Full name"), "Ann");
   await user.type(screen.getByLabelText("Email"), "ann@example.com");
@@ -72,7 +73,30 @@ it("checks a new account before sending it", async () => {
   expect(createAccount).toHaveBeenCalledExactlyOnceWith({
     name: "Ann",
     email: "ann@example.com",
-    password: "long-enough-password",
   });
   expect(await screen.findByText(/already has an account/)).toBeInTheDocument();
+});
+
+it.each([true, false])("confirms a new account's email with a code (sent: %s)", async (isSent) => {
+  vi.mocked(createAccount).mockResolvedValue({ isSent, retryAfter: isSent ? 60 : 0 } as Awaited<
+    ReturnType<typeof createAccount>
+  >);
+  vi.mocked(confirmAccount).mockResolvedValue("invalid");
+  const user = open("/signup");
+  await user.type(screen.getByLabelText("Full name"), "Ann");
+  await user.type(screen.getByLabelText("Email"), "ann@example.com");
+  await user.type(screen.getByLabelText("Password"), "long-enough-password");
+  await user.type(screen.getByLabelText("Confirm password"), "long-enough-password{Enter}");
+
+  expect(await screen.findByRole("heading", { name: "Confirm your email" })).toBeInTheDocument();
+  expect(screen.queryByText("Couldn’t send the code. Try again.") === null).toBe(isSent);
+  expect(screen.queryByRole("button", { name: "Send again" }) === null).toBe(isSent);
+
+  await user.type(screen.getByLabelText("6-digit code"), "012345");
+  expect(confirmAccount).toHaveBeenCalledExactlyOnceWith({
+    email: "ann@example.com",
+    code: "012345",
+    password: "long-enough-password",
+  });
+  expect(await screen.findByText("That code is wrong or has expired.")).toBeInTheDocument();
 });

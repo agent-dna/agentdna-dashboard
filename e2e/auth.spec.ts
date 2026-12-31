@@ -97,6 +97,10 @@ test("someone without an account creates one", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill("long-enough-password");
   await page.getByLabel("Confirm password").fill("long-enough-password");
   await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
+  await page.getByLabel("6-digit code").fill("000000");
+  await expect(page.getByText("That code is wrong or has expired.")).toBeVisible();
+  await page.getByLabel("6-digit code").fill("123456");
   await expect(page).toHaveURL("/");
 });
 
