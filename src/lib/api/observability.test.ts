@@ -89,7 +89,11 @@ describe("getAgentFlow", () => {
   it("asks for a user by email address", async () => {
     answer({ peers: [peer], apps: [{ appDID: "t1", calledBy: [{ agentDID: "a2", count: 6 }] }] });
     const { getAgentFlow } = await load();
-    const result = await getAgentFlow({ range: "7d", agentId: "a1", userId: "ann@test.example" });
+    const result = await getAgentFlow({
+      range: { range: "7d" },
+      agentId: "a1",
+      userId: "ann@test.example",
+    });
     expect(sentQuery()).toEqual({
       path: "/v1/observability-agent-flow",
       email: "ann@test.example",
@@ -109,7 +113,12 @@ describe("getAgentFlow", () => {
   it("asks from the app when no user is picked", async () => {
     answer({ peers: null, users: [{ userDID: "u1", email: "" }] });
     const { getAgentFlow } = await load();
-    const result = await getAgentFlow({ range: "7d", agentId: "a1", appId: "t1", peerId: "a2" });
+    const result = await getAgentFlow({
+      range: { range: "7d" },
+      agentId: "a1",
+      appId: "t1",
+      peerId: "a2",
+    });
     expect(sentQuery()).toMatchObject({ path: "/v1/observability-app-flow", appDID: "t1" });
     expect(result).toMatchObject({ ok: true, data: { peers: [], apps: null, users: ["u1"] } });
   });
@@ -134,7 +143,7 @@ it("getRuns returns the intents of a path", async () => {
     ],
   });
   const { getRuns } = await load();
-  expect(await getRuns({ range: "24h", userId: "did-1", agentId: "a1" })).toMatchObject({
+  expect(await getRuns({ range: { range: "24h" }, userId: "did-1", agentId: "a1" })).toMatchObject({
     ok: true,
     data: {
       total: 60,

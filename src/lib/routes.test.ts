@@ -10,6 +10,7 @@ import {
   intentHref,
   intentsHref,
   parseIntentOrigin,
+  withPeriod,
 } from "./routes";
 
 describe("homeHref", () => {
@@ -68,7 +69,7 @@ describe("agentsHref", () => {
         team: ["Finance", "IT Ops"],
         sort: "incidents",
         q: "agent 7f",
-        range: "24h",
+        range: { range: "24h" },
       }),
     ).toBe(
       "/agents?range=24h&q=agent+7f&sort=incidents&team=Finance&team=IT+Ops&inc=1&noowner=1&view=cards",
@@ -83,7 +84,7 @@ describe("agentsHref", () => {
 describe("agentHref", () => {
   it("puts the id in the path and keeps the list query", () => {
     expect(agentHref("code-assist-agent")).toBe("/agents/code-assist-agent");
-    expect(agentHref("agent-7f3a", { range: "7d", sort: "name" })).toBe(
+    expect(agentHref("agent-7f3a", { range: { range: "7d" }, sort: "name" })).toBe(
       "/agents/agent-7f3a?range=7d&sort=name",
     );
   });
@@ -125,4 +126,15 @@ describe("parseIntentOrigin", () => {
   ])("ignores %j", (from) => {
     expect(parseIntentOrigin(from)).toBeUndefined();
   });
+});
+
+it("changes the date range and keeps the rest of the URL", () => {
+  const days = { from: "2026-12-01", to: "2026-12-05" } as const;
+  expect(withPeriod({ path: "/agents", search: "?range=7d&inc=1" }, days)).toBe(
+    "/agents?inc=1&from=2026-12-01&to=2026-12-05",
+  );
+  expect(withPeriod({ path: "/users/a", search: "?from=x&to=y" }, { range: "all" })).toBe(
+    "/users/a",
+  );
+  expect(withPeriod({ path: "/", search: "?range=7d" }, { range: "all" })).toBe("/");
 });

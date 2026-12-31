@@ -9,7 +9,7 @@ import { useSave } from "@/components/overlays/use-save";
 import { Button } from "@/components/ui/button";
 import { setAgentRevoked } from "@/lib/api/actions";
 import type { AgentDetail } from "@/lib/api/agents";
-import { agentsHref, type AgentRangeKey, presetRange } from "@/lib/routes";
+import { agentsHref, type Period } from "@/lib/routes";
 
 import { type AgentTab, AgentTabs } from "./agent-tabs";
 import { ProfileLayout } from "./profile-layout";
@@ -21,7 +21,7 @@ export function AgentView({
   now,
 }: {
   detail: AgentDetail;
-  range: AgentRangeKey;
+  range: Period;
   now: number;
 }) {
   const router = useRouter();
@@ -43,7 +43,7 @@ export function AgentView({
     if (event.key !== "Escape" || event.defaultPrevented) return;
     const { target: element } = event;
     if (element instanceof Element && element.closest("input, textarea, select")) return;
-    router.push(agentsHref({ range: presetRange(range) }));
+    router.push(agentsHref({ range }));
   });
   useEffect(() => {
     // On the window, so it runs after the handler on the document that closes panels and menus.

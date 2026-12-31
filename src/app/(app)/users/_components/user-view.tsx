@@ -16,8 +16,8 @@ import type { Combos } from "@/lib/api/combos";
 import type { ApiResult } from "@/lib/api/types";
 import type { UserDetail } from "@/lib/api/users";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 
 import { formatDay, shareText, TOP_APPS, userSummary } from "../_lib";
 import { CombosCard, CombosLoading } from "./combos-card";
@@ -47,7 +47,7 @@ export function UserView({
   combos,
 }: {
   detail: UserDetail;
-  range: RangeKey;
+  range: Period;
   combos: Promise<ApiResult<Combos>>;
 }) {
   const [tab, setTab] = useState<TabKey>("intents");
@@ -109,13 +109,13 @@ const access = {
   unknown: { value: "Unknown", detail: "The admin server didn’t answer" },
 };
 
-function UserHeader({ detail, range }: { detail: UserDetail; range: RangeKey }) {
+function UserHeader({ detail, range }: { detail: UserDetail; range: Period }) {
   const { user, isAllowed, canManage, deployedAgents, apps, agents } = detail;
   const { confirm } = useOverlays();
   const [save, isSaving] = useSave();
   const [didIndex, setDidIndex] = useState(0);
   const did = user.dids[didIndex];
-  const { current } = rangeLabels[range];
+  const { current } = periodLabels(range);
   const lastActive = user.lastActiveMinutesAgo;
   const isRevoked = isAllowed === false;
   const status = isAllowed === null ? access.unknown : isAllowed ? access.allowed : access.revoked;
@@ -173,7 +173,7 @@ function UserHeader({ detail, range }: { detail: UserDetail; range: RangeKey }) 
         hasBeenActive: lastActive !== null,
         agents,
         apps,
-        period: current.replace("in the ", ""),
+        when: current,
       })}
     >
       <ProfileFact

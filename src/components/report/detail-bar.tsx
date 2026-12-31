@@ -3,15 +3,14 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useOptimistic, useTransition } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 import { ButtonLink, IconButton } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { Segmented } from "@/components/ui/segmented";
 import { formatNumber } from "@/lib/format";
-import { type RangeKey, rangeKeys } from "@/lib/routes";
+import type { Period } from "@/lib/routes";
 
-const rangeOptions = rangeKeys.map((value) => ({ value, label: value }));
+import { PeriodPicker } from "./period-picker";
 
 export type DetailBarProps = {
   /** The list this page belongs to. Escape goes back to it. */
@@ -22,25 +21,12 @@ export type DetailBarProps = {
   position: { index: number; total: number };
   previous: Route | null;
   next: Route | null;
-  range: RangeKey;
-  /** This page for each range. */
-  rangeHrefs: Record<RangeKey, Route>;
+  range: Period;
 };
 
 /** Bar at the top of a detail page: the way back, previous and next, and the date range. */
-export function DetailBar({
-  list,
-  title,
-  noun,
-  position,
-  previous,
-  next,
-  range,
-  rangeHrefs,
-}: DetailBarProps) {
+export function DetailBar({ list, title, noun, position, previous, next, range }: DetailBarProps) {
   const router = useRouter();
-  const [, startTransition] = useTransition();
-  const [shownRange, setShownRange] = useOptimistic(range);
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -67,17 +53,7 @@ export function DetailBar({
         </span>
         <StepLink icon="chevL" label={`Previous ${noun}`} href={previous} />
         <StepLink icon="chevR" label={`Next ${noun}`} href={next} />
-        <Segmented
-          label="Date range"
-          options={rangeOptions}
-          value={shownRange}
-          onChange={(value) =>
-            startTransition(() => {
-              setShownRange(value);
-              router.push(rangeHrefs[value], { scroll: false });
-            })
-          }
-        />
+        <PeriodPicker period={range} />
       </div>
     </header>
   );

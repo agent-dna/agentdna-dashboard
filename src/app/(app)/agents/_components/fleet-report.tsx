@@ -10,8 +10,8 @@ import {
 import { checkKeys, checkOrOther, checks, risks } from "@/config/checks";
 import type { AgentList, FleetReport as FleetReportData } from "@/lib/api/agents";
 import { formatCount, formatNumber, percentOf } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import { agentHref, type RangeKey } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import { agentHref, type Period } from "@/lib/routes";
 
 /** Top of the Agents page: three numbers, and the agents with the most incidents. */
 export function FleetReport({
@@ -19,10 +19,10 @@ export function FleetReport({
   range,
 }: {
   data: AgentList;
-  range: RangeKey;
+  range: Period;
 }) {
   const { previous, incidents, bySeverity } = report;
-  const { current, previous: period } = rangeLabels[range];
+  const { current, previous: period } = periodLabels(range);
   const ran = agents.filter((agent) => agent.ran).length;
   const critical = bySeverity.C;
   const criticalAgents = agents.filter((agent) => agent.bySeverity.C > 0).length;
@@ -34,9 +34,11 @@ export function FleetReport({
         value={formatNumber(agents.length)}
         unit={agents.length === 1 ? "agent" : "agents"}
         trend={
-          <em>
-            {formatMove(agents.length - previous.agents)} <i>vs {period}</i>
-          </em>
+          period === null ? null : (
+            <em>
+              {formatMove(agents.length - previous.agents)} <i>vs {period}</i>
+            </em>
+          )
         }
       >
         <ReportFact>
@@ -80,7 +82,17 @@ export function FleetReport({
 }
 
 /** In percent, or as a number when there were none before. A rise in incidents is bad, a fall is good. */
-function IncidentMove({ now, before, period }: { now: number; before: number; period: string }) {
+function IncidentMove({
+  now,
+  before,
+  period,
+}: {
+  now: number;
+  before: number;
+  /** `null` for all time: there is nothing to compare with. */
+  period: string | null;
+}) {
+  if (period === null) return null;
   return (
     <em className={now > before ? "red" : now < before ? "acc-ok" : undefined}>
       {formatMove(before ? Math.round((now / before - 1) * 100) : now, before ? "%" : "")}{" "}
@@ -89,13 +101,13 @@ function IncidentMove({ now, before, period }: { now: number; before: number; pe
   );
 }
 
-function TopAgents({ agents, range }: { agents: FleetReportData["topAgents"]; range: RangeKey }) {
+function TopAgents({ agents, range }: { agents: FleetReportData["topAgents"]; range: Period }) {
   const other = checkOrOther(null);
   return (
     <section className="fr-c fr-top">
       <div className="fs-h">
         <b>
-          Top 5 agents by incidents<span>{rangeLabels[range].current}</span>
+          Top 5 agents by incidents<span>{periodLabels(range).current}</span>
         </b>
         <div className="fr-k">
           {checkKeys.map((check) => (

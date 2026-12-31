@@ -15,6 +15,7 @@ export const errorStatus: Record<ApiError, number> = {
   forbidden: 403,
   not_found: 404,
   no_did: 403,
+  no_dates: 501,
   rejected: 400,
   unavailable: 502,
 };

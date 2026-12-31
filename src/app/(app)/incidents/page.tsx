@@ -5,9 +5,9 @@ import { Suspense } from "react";
 import { LoadError } from "@/components/layout/load-error";
 import { Main } from "@/components/layout/main";
 import { TopBar } from "@/components/layout/top-bar";
-import { RangeTabs } from "@/components/report/range-tabs";
+import { PeriodPicker } from "@/components/report/period-picker";
 import { getIncidentReport } from "@/lib/api/incidents";
-import { rangeSearchSchema } from "@/lib/ranges";
+import { parsePeriod, periodId } from "@/lib/ranges";
 
 import { IncidentsView } from "./_components/incidents-view";
 
@@ -24,18 +24,18 @@ export default function IncidentsPage({ searchParams }: PageProps<"/incidents">)
 }
 
 async function Incidents({ searchParams }: Pick<PageProps<"/incidents">, "searchParams">) {
-  const { range } = rangeSearchSchema.parse(await searchParams);
+  const range = parsePeriod(await searchParams);
   const result = await getIncidentReport(range);
   if (!result.ok && result.error === "unauthorized") redirect("/login");
 
   return (
     <>
       <TopBar title="Incidents">
-        <RangeTabs page="/incidents" value={range} />
+        <PeriodPicker period={range} />
       </TopBar>
       <div className="ag-page fs-page">
         {result.ok ? (
-          <IncidentsView key={range} report={result.data} range={range} />
+          <IncidentsView key={periodId(range)} report={result.data} range={range} />
         ) : (
           <LoadError what="incidents" error={result.error} />
         )}

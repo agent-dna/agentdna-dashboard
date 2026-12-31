@@ -16,7 +16,7 @@ import { formatCount } from "@/lib/format";
 import {
   allTimeOf,
   countPerSlot,
-  isAllTime,
+  isLimited,
   type Period,
   type PeriodTimes,
   slotLabels,
@@ -79,14 +79,13 @@ const ROWS_PER_CATEGORY = 12;
 export async function getHomeReport(period: Period): Promise<ApiResult<HomeReport>> {
   const now = await getNow();
   // `null` for all time: when it starts depends on the incidents.
-  const days = isAllTime(period) ? null : timesOf(period, now);
+  const days = isLimited(period) ? timesOf(period, now) : null;
   const [threats, intents, agents, apps, graph] = await Promise.all([
     getThreatsSince(days ? days.previousStart : 0),
     getIntentCounts(days),
     getAgentRecords(),
     getAppCounts(period),
-    // The activity endpoints don't take dates.
-    "range" in period ? getActivityGraph(period.range) : null,
+    getActivityGraph(period),
   ]);
   if (!threats.ok) return threats;
   if (!intents.ok) return intents;
@@ -120,7 +119,7 @@ export async function getHomeReport(period: Period): Promise<ApiResult<HomeRepor
       }),
       critical: toCritical(current),
       agents: {
-        active: graph?.ok ? graph.data.agents.length : null,
+        active: graph.ok ? graph.data.agents.length : null,
         total: agents.data.total,
         withIncident: agents.data.items.filter(({ agentID }) => touched.has(agentID)).length,
       },
@@ -171,7 +170,7 @@ const metricsSchema = z.object({
  * many apps there are: every one that was ever called.
  */
 async function getAppCounts(period: Period): Promise<ApiResult<EntityCounts>> {
-  if (!isAllTime(period)) {
+  if (isLimited(period)) {
     const metrics = await apiGet("/home-metrics", period, metricsSchema, { isOptional: true });
     if (metrics.ok) return { ...metrics, data: metrics.data.report.apps };
   }

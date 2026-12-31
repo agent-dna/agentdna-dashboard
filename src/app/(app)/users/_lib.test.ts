@@ -8,7 +8,7 @@ const base = {
   hasBeenActive: true,
   agents: [{ name: "Build Agent", calls: 3 }],
   apps: [{ name: "Slack" }, { name: "SAP ERP · finance" }, { name: "GitHub" }, { name: "Jira" }],
-  period: "last 7 days",
+  when: "in the last 7 days",
 };
 
 describe("userSummary", () => {

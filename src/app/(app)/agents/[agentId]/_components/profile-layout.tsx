@@ -16,8 +16,8 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { riskRank, risks } from "@/config/checks";
 import type { AgentDetail } from "@/lib/api/agents";
 import { formatCount, formatMinutesAgo, formatNumber, shortenId } from "@/lib/format";
-import { agentRangeLabels } from "@/lib/ranges";
-import { type AgentRangeKey, presetRange, toolHref } from "@/lib/routes";
+import { periodName } from "@/lib/ranges";
+import { type Period, toolHref } from "@/lib/routes";
 import { useOpenIntent } from "@/lib/use-open-intent";
 
 import { ActivityTrend } from "./activity-trend";
@@ -34,7 +34,7 @@ export function ProfileLayout({
   children,
 }: {
   detail: AgentDetail;
-  range: AgentRangeKey;
+  range: Period;
   now: number;
   /** The page's button: Revoke or Restore. */
   actions: ReactNode;
@@ -156,18 +156,12 @@ function CallsByApp({ apps }: { apps: AgentDetail["agent"]["apps"] }) {
   );
 }
 
-function AppsAtTheSide({
-  apps,
-  range,
-}: {
-  apps: AgentDetail["agent"]["apps"];
-  range: AgentRangeKey;
-}) {
+function AppsAtTheSide({ apps, range }: { apps: AgentDetail["agent"]["apps"]; range: Period }) {
   return (
     <section className="ag-box">
       <div className="bh">
         <b>Apps it called</b>
-        <span className="faint">{agentRangeLabels[range].current.replace("in the ", "")}</span>
+        <span className="faint">{periodName(range)}</span>
       </div>
       {apps.length ? (
         <div className="fp-acc">
@@ -175,7 +169,7 @@ function AppsAtTheSide({
             <div key={id} className="ap">
               <AppLogo name={name} size={16} />
               <p>
-                <Link href={toolHref(id, presetRange(range))}>
+                <Link href={toolHref(id, range)}>
                   <b>{name}</b>
                 </Link>
                 <span>{formatCount(calls, "call")}</span>

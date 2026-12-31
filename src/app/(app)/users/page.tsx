@@ -5,9 +5,9 @@ import { Suspense } from "react";
 import { LoadError } from "@/components/layout/load-error";
 import { Main } from "@/components/layout/main";
 import { TopBar } from "@/components/layout/top-bar";
-import { RangeTabs } from "@/components/report/range-tabs";
+import { PeriodPicker } from "@/components/report/period-picker";
 import { getUsers } from "@/lib/api/users";
-import { rangeSearchSchema } from "@/lib/ranges";
+import { parsePeriod } from "@/lib/ranges";
 
 import { UsersView } from "./_components/users-view";
 
@@ -24,14 +24,14 @@ export default function UsersPage({ searchParams }: PageProps<"/users">) {
 }
 
 async function Users({ searchParams }: Pick<PageProps<"/users">, "searchParams">) {
-  const { range } = rangeSearchSchema.parse(await searchParams);
+  const range = parsePeriod(await searchParams);
   const result = await getUsers(range);
   if (!result.ok && result.error === "unauthorized") redirect("/login");
 
   return (
     <>
       <TopBar title="Users">
-        <RangeTabs page="/users" value={range} />
+        <PeriodPicker period={range} />
       </TopBar>
       <div className="ag-page fs-page">
         {result.ok ? (

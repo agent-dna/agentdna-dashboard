@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { OverlayProvider } from "@/components/overlays/overlay-provider";
 import { setAgentRevoked, setCredentialStatus } from "@/lib/api/actions";
 import type { AgentDetail } from "@/lib/api/agents";
-import type { AgentRangeKey } from "@/lib/routes";
+import type { Period } from "@/lib/routes";
 
 import { AgentView } from "./agent-view";
 
@@ -80,7 +80,7 @@ const detail: AgentDetail = {
   trust: new Promise(() => {}),
 };
 
-function setup(changes: Partial<AgentDetail> = {}, range: AgentRangeKey = "30d") {
+function setup(changes: Partial<AgentDetail> = {}, range: Period = { range: "30d" }) {
   render(
     <OverlayProvider>
       <AgentView detail={{ ...detail, ...changes }} range={range} now={Date.now()} />
@@ -101,7 +101,7 @@ it("shows the incidents of what it called in the table, and opens their intent",
 });
 
 it("compares nothing for all time", () => {
-  setup({ previousIntentCounts: null }, "all");
+  setup({ previousIntentCounts: null }, { range: "all" });
   expect(screen.getByText("Activity per week")).toBeInTheDocument();
   expect(screen.getByText("intents all time")).toBeInTheDocument();
   expect(screen.queryByText(/previous/)).not.toBeInTheDocument();

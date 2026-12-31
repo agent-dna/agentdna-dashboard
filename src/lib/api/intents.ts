@@ -58,3 +58,12 @@ export const getIntentsSince = cache((filter: IntentFilter, since: number) =>
     isOld: (intent) => Date.parse(intent.startedAt) < since,
   }),
 );
+
+/** Every intent an agent took part in, started since `since` (epoch ms), newest first. */
+export const getAgentIntentsSince = cache((agentDID: string, since: number) =>
+  getAllPages("/agent-intents", "intentsList", intentSchema, {
+    idOf: ({ intentID }) => intentID,
+    query: { agentDID },
+    isOld: (intent) => Date.parse(intent.startedAt) < since,
+  }),
+);

@@ -131,3 +131,28 @@ test("a member can't decide on requests", async ({ context, page }) => {
   await expect(page.getByText(/^Requested by/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
 });
+
+for (const path of ["/incidents", "/agents", "/tools", "/users", "/observability"])
+  test(`${path} takes all time and two dates`, async ({ page }) => {
+    await page.goto(path);
+    const range = page.getByRole("group", { name: "Date range" });
+    // All time is the default. After a preset, Custom goes back to it.
+    await range.getByRole("button", { name: "7d" }).click();
+    await expect(page).toHaveURL(`${path}?range=7d`);
+    await range.getByRole("button", { name: "Custom" }).click();
+    await page.getByRole("button", { name: "All time" }).click();
+    await expect(page).toHaveURL(path);
+    await expect(range.getByRole("button", { name: "All time" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByText(/all time/).first()).toBeVisible();
+    await expect(page.getByText(/vs previous/)).toHaveCount(0);
+
+    await range.getByRole("button", { name: "All time" }).click();
+    await page.getByRole("button", { name: "Last 14 days" }).click();
+    await page.getByRole("button", { name: "Apply range" }).click();
+    await expect(page).toHaveURL(/\?from=\d{4}-\d\d-\d\d&to=\d{4}-\d\d-\d\d$/);
+    await expect(page.getByText(/from \d+ \w+ – \d+ \w+/).first()).toBeVisible();
+    await expect(page.getByText(/^Couldn’t load|^Custom dates don’t/)).toHaveCount(0);
+  });

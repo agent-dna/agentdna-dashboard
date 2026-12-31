@@ -13,8 +13,8 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
 import type { ToolDetail, ToolIntent } from "@/lib/api/tools";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import { agentHref, type RangeKey } from "@/lib/routes";
+import { periodLabels, periodName } from "@/lib/ranges";
+import { agentHref, type Period } from "@/lib/routes";
 import { useOpenIntent } from "@/lib/use-open-intent";
 import { useLater } from "@/lib/use-later";
 
@@ -43,13 +43,13 @@ const TAB_PANEL = "tool-intents";
 
 const splitKeyOf = ({ check }: ToolIntent["incidents"][number]): SplitKey => check ?? "other";
 
-export function ToolView({ detail, range }: { detail: ToolDetail; range: RangeKey }) {
+export function ToolView({ detail, range }: { detail: ToolDetail; range: Period }) {
   const { tool, trends, intents, lastUsedMinutesAgo } = detail;
   const agents = toToolAgents(tool.agents, useLater(detail.scores, []));
   const [tab, setTab] = useState<TabKey>("all");
   const shares = checkShares(tool.byCheck);
-  const { current } = rangeLabels[range];
-  const period = current.replace("in the ", "");
+  const { current } = periodLabels(range);
+  const period = periodName(range);
 
   const rowsOf = (key: TabKey) =>
     key === "all"
@@ -409,7 +409,7 @@ const agentSorts: SortMap<ToolAgent> = {
   },
 };
 
-function AgentsTable({ agents, range }: { agents: ToolAgent[]; range: RangeKey }) {
+function AgentsTable({ agents, range }: { agents: ToolAgent[]; range: Period }) {
   const router = useRouter();
   return (
     <DataGrid

@@ -1,8 +1,8 @@
 import { type DonutSlice, HalfDonut } from "@/components/report/half-donut";
 import type { AgentDetail } from "@/lib/api/agents";
 import { formatNumber } from "@/lib/format";
-import { agentRangeLabels } from "@/lib/ranges";
-import type { AgentRangeKey } from "@/lib/routes";
+import { periodName } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 
 import { shareOut } from "./agent-model";
 
@@ -16,7 +16,7 @@ export function TopErrors({
 }: {
   /** Most frequent first. */
   errors: AgentDetail["errors"];
-  range: AgentRangeKey;
+  range: Period;
 }) {
   const total = errors.reduce((sum, error) => sum + error.count, 0);
   const other = errors.slice(3).reduce((sum, error) => sum + error.count, 0);
@@ -37,7 +37,7 @@ export function TopErrors({
     <section className="ag-box ag-err">
       <div className="bh">
         <b>Top incidents</b>
-        <span className="faint">{agentRangeLabels[range].current.replace("in the ", "")}</span>
+        <span className="faint">{periodName(range)}</span>
       </div>
       {total === 0 ? (
         <p className="pad faint">No incidents in this period.</p>

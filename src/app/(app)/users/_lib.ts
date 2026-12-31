@@ -36,8 +36,8 @@ type SummaryInput = {
   /** Most used first. */
   agents: readonly { name: string; calls: number }[];
   apps: readonly { name: string }[];
-  /** "last 30 days" */
-  period: string;
+  /** "in the last 30 days" */
+  when: string;
 };
 
 /** How many apps the header names before "Other". */
@@ -50,11 +50,11 @@ export function userSummary({
   hasBeenActive,
   agents,
   apps,
-  period,
+  when,
 }: SummaryInput) {
   if (isRevoked) return "Can’t use agents any more. What they did before stays on this page.";
   if (!intents)
-    return hasBeenActive ? `Started no intents in the ${period}.` : "Has never started an intent.";
+    return hasBeenActive ? `Started no intents ${when}.` : "Has never started an intent.";
   const [agent] = agents.filter(({ calls }) => calls > 0);
   const most = agent && `Uses ${agent.name} the most`;
   if (!apps.length) return most ? `${most}.` : "Reached no apps in this period.";

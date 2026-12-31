@@ -2,12 +2,12 @@ import "server-only";
 
 import { z } from "zod";
 
-import { apiGet } from "@/lib/api/client";
+import { getObserved } from "@/lib/api/activity";
 import { listOf } from "@/lib/api/pages";
 import type { ApiResult } from "@/lib/api/types";
 import type { UserDetail } from "@/lib/api/users";
 import { shortenId } from "@/lib/format";
-import type { RangeKey } from "@/lib/routes";
+import type { Period } from "@/lib/routes";
 
 type Named = { id: string; name: string };
 
@@ -48,16 +48,17 @@ const EVERYTHING = 100_000;
 /** Which agents and apps one person's intents used together. */
 export async function getCombos(
   { user, apps }: Pick<UserDetail, "user" | "apps">,
-  range: RangeKey,
+  range: Period,
 ): Promise<ApiResult<Combos>> {
   const called = user.agents.toSorted((a, b) => b.calls - a.calls);
   const results = await Promise.all(
     called
       .slice(0, MAX_AGENTS)
       .map(({ id }) =>
-        apiGet(
+        getObserved(
           "/observability-intents",
-          { email: user.email, agentDID: id, range, pageSize: EVERYTHING },
+          range,
+          { email: user.email, agentDID: id, pageSize: EVERYTHING },
           intentsSchema,
         ),
       ),

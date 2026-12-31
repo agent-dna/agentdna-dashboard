@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { type FlowQuery, getAgentFlow, getRuns, type RunsQuery } from "@/lib/api/observability";
-import { rangeKeys } from "@/lib/routes";
+import { periodSchema } from "@/lib/ranges";
 
 const id = z.string().min(1).max(500);
-const range = z.enum(rangeKeys);
+const range = periodSchema;
 
 const flowSchema = z.union([
   z.object({

@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { AgentRangeTabs } from "@/components/agents/agent-range-tabs";
 import { LoadError } from "@/components/layout/load-error";
 import { Main } from "@/components/layout/main";
 import { TopBar } from "@/components/layout/top-bar";
+import { PeriodPicker } from "@/components/report/period-picker";
 import { getAgents } from "@/lib/api/agents";
-import { rangeSearchSchema } from "@/lib/ranges";
+import { parsePeriod } from "@/lib/ranges";
 
 import { AgentsTable } from "./_components/agents-table";
 import { FleetReport } from "./_components/fleet-report";
@@ -26,7 +26,7 @@ export default function AgentsPage({ searchParams }: PageProps<"/agents">) {
 
 async function Agents({ searchParams }: Pick<PageProps<"/agents">, "searchParams">) {
   const search = await searchParams;
-  const { range } = rangeSearchSchema.parse(search);
+  const range = parsePeriod(search);
   // `?inc=1`: the sidebar's "Agents with incidents".
   const inc = search.inc === "1";
   const result = await getAgents(range);
@@ -35,7 +35,7 @@ async function Agents({ searchParams }: Pick<PageProps<"/agents">, "searchParams
   return (
     <>
       <TopBar title="Agents">
-        <AgentRangeTabs value={range} query={{ inc }} />
+        <PeriodPicker period={range} />
       </TopBar>
       <div className="ag-page fs-page">
         {result.ok ? (

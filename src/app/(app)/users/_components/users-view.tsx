@@ -12,8 +12,8 @@ import { useOverlays } from "@/components/overlays/overlay-context";
 import { Icon } from "@/components/ui/icon";
 import type { User, UserList } from "@/lib/api/users";
 import { formatMinutesAgo, formatNumber, percentOf, shortenId } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import { type RangeKey, userHref } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import { type Period, userHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { formatDay } from "../_lib";
@@ -191,7 +191,7 @@ const columnsFor = (average: number): GridColumn<User>[] => [
   },
 ];
 
-export function UsersView({ list, range }: { list: UserList; range: RangeKey }) {
+export function UsersView({ list, range }: { list: UserList; range: Period }) {
   const router = useRouter();
   const { toast } = useOverlays();
   const [tab, setTab] = useState<TabKey>("all");
@@ -298,7 +298,7 @@ function UsersReport({
   range,
 }: {
   list: UserList;
-  range: RangeKey;
+  range: Period;
 }) {
   const withIncidents = users.filter((user) => user.incidents > 0);
   const incidents = withIncidents.reduce((sum, user) => sum + user.incidents, 0);
@@ -308,7 +308,7 @@ function UsersReport({
     <Report label="Users report">
       <ReportCard label="Users" value={formatNumber(users.length)} unit="in this organization">
         <ReportFact>
-          <b>{count((user) => user.intents > 0)}</b>started intents {rangeLabels[range].current}
+          <b>{count((user) => user.intents > 0)}</b>started intents {periodLabels(range).current}
         </ReportFact>
       </ReportCard>
       <ReportCard
@@ -329,7 +329,7 @@ function UsersReport({
           <Trend
             current={incidents}
             previous={previousIncidents}
-            period={rangeLabels[range].previous}
+            period={periodLabels(range).previous}
           />
         }
       >
@@ -339,7 +339,7 @@ function UsersReport({
               <b>{formatNumber(otherIncidents)}</b>more that no user started
             </>
           ) : (
-            rangeLabels[range].current
+            periodLabels(range).current
           )}
         </ReportFact>
       </ReportCard>

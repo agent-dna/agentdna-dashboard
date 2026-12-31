@@ -6,7 +6,7 @@ import { z } from "zod";
 import { apiGet } from "@/lib/api/client";
 import { listOf } from "@/lib/api/pages";
 import type { ApiResult } from "@/lib/api/types";
-import type { RangeKey } from "@/lib/routes";
+import type { Period } from "@/lib/routes";
 
 /** These endpoints take any page size. */
 const EVERYTHING = 100_000;
@@ -50,31 +50,47 @@ export type ActivityGraph = z.infer<typeof graphSchema>;
 export type ActiveUser = z.infer<typeof activeUserSchema>;
 export type ActivityPath = z.infer<typeof pathSchema>;
 
-export type ActivityRange = RangeKey | "all";
+const daysSchema = z.object({ from: z.string().nullish(), to: z.string().nullish() });
+
+/**
+ * GET from one of the `/observability-…` endpoints. An API that can't take two dates ignores them and
+ * answers for the last 24 hours. One that can repeats them in its answer, so anything else is refused.
+ */
+export async function getObserved<T>(
+  path: `/observability-${string}`,
+  period: Period,
+  query: Record<string, string | number | undefined>,
+  schema: z.ZodType<T>,
+): Promise<ApiResult<T>> {
+  const result = await apiGet(path, { ...query, ...period }, z.intersection(schema, daysSchema));
+  if (!result.ok || !("from" in period)) return result;
+  const { from, to } = result.data;
+  return from === period.from && to === period.to ? result : { ok: false, error: "no_dates" };
+}
 
 /** Which agents called which apps. `cache`: several parts of one page ask for it. */
-export const getActivityGraph = cache((range: ActivityRange) =>
-  apiGet("/observability-graph", { range }, graphSchema),
+export const getActivityGraph = cache((period: Period) =>
+  getObserved("/observability-graph", period, {}, graphSchema),
 );
 
 /** People who started something, one entry per DID, and the agents they called. */
-export const getActiveUsers = cache(
-  async (range: ActivityRange): Promise<ApiResult<ActiveUser[]>> => {
-    const result = await apiGet(
-      "/observability-users",
-      { range, pageSize: EVERYTHING },
-      z.object({ usersList: listOf(activeUserSchema) }),
-    );
-    return result.ok ? { ...result, data: result.data.usersList } : result;
-  },
-);
+export const getActiveUsers = cache(async (period: Period): Promise<ApiResult<ActiveUser[]>> => {
+  const result = await getObserved(
+    "/observability-users",
+    period,
+    { pageSize: EVERYTHING },
+    z.object({ usersList: listOf(activeUserSchema) }),
+  );
+  return result.ok ? { ...result, data: result.data.usersList } : result;
+});
 
 /** Every combination of person, first agent and app, over all intents. */
 export const getActivityPaths = cache(
-  async (range: ActivityRange): Promise<ApiResult<ActivityPath[]>> => {
-    const result = await apiGet(
+  async (period: Period): Promise<ApiResult<ActivityPath[]>> => {
+    const result = await getObserved(
       "/observability-paths",
-      { range, pageSize: EVERYTHING },
+      period,
+      { pageSize: EVERYTHING },
       z.object({ pathsList: listOf(pathSchema) }),
     );
     return result.ok ? { ...result, data: result.data.pathsList } : result;

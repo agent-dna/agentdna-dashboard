@@ -5,8 +5,8 @@ import { trendScale } from "@/components/report/trend-scale";
 import { Icon } from "@/components/ui/icon";
 import type { AgentDetail } from "@/lib/api/agents";
 import { formatNumber } from "@/lib/format";
-import { agentRangeLabels } from "@/lib/ranges";
-import type { AgentRangeKey } from "@/lib/routes";
+import { periodLabels, slotName } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 
 /** The agent's intents and incidents over the range, on one scale. */
 export function ActivityTrend({
@@ -14,13 +14,13 @@ export function ActivityTrend({
   range,
 }: {
   detail: AgentDetail;
-  range: AgentRangeKey;
+  range: Period;
 }) {
   const lines = [
     { label: "Intents", color: "#4f5bd5", values: trend.map((slot) => slot.intents) },
     { label: "Incidents", color: "#d62000", values: trend.map((slot) => slot.incidents) },
   ];
-  const { current, previous } = agentRangeLabels[range];
+  const { current, previous } = periodLabels(range);
 
   return (
     <section className="ag-box fp-c">
@@ -29,7 +29,7 @@ export function ActivityTrend({
           <Icon name="activity" />
         </span>
         <div>
-          <b>Activity per {range === "24h" ? "hour" : range === "all" ? "week" : "day"}</b>
+          <b>Activity per {slotName(range)}</b>
           <span>Intents it took part in, and incidents it caused</span>
         </div>
       </div>

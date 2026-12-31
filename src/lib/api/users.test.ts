@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { timesOf } from "@/lib/ranges";
+
 import type { Intent } from "./intents";
 import type { Threat } from "./threats";
 import type { UserSources } from "./users";
@@ -10,7 +12,6 @@ const { toCredentials, toUserActivity, toUserList } = await import("./users");
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 20, 12);
-const start = now - 7 * DAY;
 const daysAgo = (days: number) => new Date(now - days * DAY).toISOString();
 const mail = { did: "did:mail", name: "Mail" };
 const bot = { did: "did:bot", name: "Bot" };
@@ -87,7 +88,7 @@ const sources = {
     threat(job),
     threat(old),
   ],
-  start,
+  times: timesOf({ range: "7d" }, now),
   now,
   viewer: { email: "new@corp.test", isAdmin: false },
 } as unknown as UserSources;
@@ -126,7 +127,7 @@ describe("toUserList", () => {
 it("collects a user's activity", () => {
   const [dana] = toUserList(sources).users;
   if (!dana) throw new Error("no user");
-  const activity = toUserActivity(dana, sources, "7d");
+  const activity = toUserActivity(dana, sources);
   expect(activity).toMatchObject({
     deployedAgents: 2,
     bySeverity: { C: 1, H: 0, M: 0, L: 1 },

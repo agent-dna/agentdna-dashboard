@@ -8,8 +8,8 @@ import { ButtonLink, IconButton } from "@/components/ui/button";
 import { Icon, type IconName } from "@/components/ui/icon";
 import type { GraphNode, GraphRun } from "@/lib/api/observability";
 import { formatCount, formatNumber, formatTimeAgo } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import { agentHref, intentHref, type RangeKey, toolHref, userHref } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import { agentHref, intentHref, type Period, toolHref, userHref } from "@/lib/routes";
 
 import {
   type Graph,
@@ -40,7 +40,7 @@ type PlaneInfoProps = {
   graph: Graph;
   selection: Selection;
   loaded: Loaded;
-  range: RangeKey;
+  range: Period;
   now: number;
   /** Shown while nothing is picked. */
   note?: string;
@@ -128,7 +128,7 @@ function Trace({ graph, selection, loaded, range }: PlaneInfoProps) {
           {risk === "risk" ? "with a high risk" : "flagged"}
         </b>
         <em>
-          of {formatCount(all, "call")} to agents and apps {rangeLabels[range].current}
+          of {formatCount(all, "call")} to agents and apps {periodLabels(range).current}
         </em>
       </>
     );
@@ -201,7 +201,7 @@ function InfoHeader({ node, text, href }: { node: GraphNode; text: string; href:
   );
 }
 
-function UserInfo({ graph, user, range }: { graph: Graph; user: GraphNode; range: RangeKey }) {
+function UserInfo({ graph, user, range }: { graph: Graph; user: GraphNode; range: Period }) {
   const agents = connectionsOf(graph, user.id, "agent");
   const apps = new Set(
     graph.paths.flatMap((path) => (path.userId === user.id && path.appId ? [path.appId] : [])),
@@ -210,7 +210,7 @@ function UserInfo({ graph, user, range }: { graph: Graph; user: GraphNode; range
     <>
       <InfoHeader
         node={user}
-        text={`Asked these agents ${rangeLabels[range].current}`}
+        text={`Asked these agents ${periodLabels(range).current}`}
         href={userHref(user.pageId, range)}
       />
       <div className="obs-st">
@@ -235,7 +235,7 @@ function AgentInfo({
   graph: Graph;
   agent: GraphNode;
   loaded: Loaded;
-  range: RangeKey;
+  range: Period;
   now: number;
 }) {
   const { about } = agent;
@@ -251,7 +251,7 @@ function AgentInfo({
     { title: "Called", items: connectionsOf(graph, agent.id, "app") },
   ].filter(({ items }) => items.length);
   const facts = [
-    `${formatCount(agent.calls, "app call")} ${rangeLabels[range].current}`,
+    `${formatCount(agent.calls, "app call")} ${periodLabels(range).current}`,
     agent.flagged ? `${formatNumber(agent.flagged)} flagged` : null,
     about &&
       `deployed ${about.deployedBy ? `by ${about.deployedBy} ` : ""}${formatTimeAgo(about.createdAt, now)}`,
@@ -278,7 +278,7 @@ function AgentInfo({
   );
 }
 
-function AppInfo({ graph, app, range }: { graph: Graph; app: GraphNode; range: RangeKey }) {
+function AppInfo({ graph, app, range }: { graph: Graph; app: GraphNode; range: Period }) {
   const agents = connectionsOf(graph, app.id, "agent");
   const users = new Set(
     graph.paths.filter((path) => path.appId === app.id).map((path) => path.userId),
@@ -287,7 +287,7 @@ function AppInfo({ graph, app, range }: { graph: Graph; app: GraphNode; range: R
     <>
       <InfoHeader
         node={app}
-        text={`Called by these agents ${rangeLabels[range].current}`}
+        text={`Called by these agents ${periodLabels(range).current}`}
         href={toolHref(app.pageId, range)}
       />
       <div className="obs-st">

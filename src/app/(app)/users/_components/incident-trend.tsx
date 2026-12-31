@@ -7,8 +7,8 @@ import { trendScale } from "@/components/report/trend-scale";
 import { type RiskKey, riskKeys, risks } from "@/config/checks";
 import type { UserDetail } from "@/lib/api/users";
 import { formatNumber } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import { periodLabels, periodName } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 /** Medium and low share a grey: low is the dotted one. */
@@ -19,9 +19,9 @@ const Swatch = ({ risk }: { risk: RiskKey }) => (
 );
 
 /** The user's incidents over the range, one line per severity. Pointing at a number brings out its line. */
-export function IncidentTrend({ detail, range }: { detail: UserDetail; range: RangeKey }) {
+export function IncidentTrend({ detail, range }: { detail: UserDetail; range: Period }) {
   const { user, bySeverity, trend } = detail;
-  const { current } = rangeLabels[range];
+  const { current } = periodLabels(range);
   const [hovered, setHovered] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
 
@@ -29,7 +29,7 @@ export function IncidentTrend({ detail, range }: { detail: UserDetail; range: Ra
     <section className="ag-box usr-tr" aria-label="Incidents over time">
       <div className="bh">
         <b>Incidents</b>
-        <span className="faint">{current.replace("in the ", "")}</span>
+        <span className="faint">{periodName(range)}</span>
       </div>
       {user.incidents ? (
         <>

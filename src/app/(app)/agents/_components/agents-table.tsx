@@ -14,7 +14,7 @@ import { Icon } from "@/components/ui/icon";
 import { riskKeys, riskRank, risks } from "@/config/checks";
 import type { Agent } from "@/lib/api/agents";
 import { formatNumber, shortenId } from "@/lib/format";
-import { agentHref, type RangeKey } from "@/lib/routes";
+import { agentHref, type Period } from "@/lib/routes";
 
 const NONE = "none";
 
@@ -32,7 +32,7 @@ export function AgentsTable({
   onlyWithIncidents = false,
 }: {
   agents: readonly Agent[];
-  range: RangeKey;
+  range: Period;
   canManage: boolean;
   /** Starts with a filter on agents that had an incident. */
   onlyWithIncidents?: boolean;

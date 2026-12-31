@@ -11,11 +11,9 @@ import type { IntentFilter } from "@/lib/api/intents";
 /** Preset date ranges. */
 export const rangeKeys = ["24h", "7d", "30d"] as const;
 export type RangeKey = (typeof rangeKeys)[number];
-/** Home and the page of one agent also have all time, which has no period before it to compare with. */
-export const agentRangeKeys = [...rangeKeys, "all"] as const;
-export type AgentRangeKey = (typeof agentRangeKeys)[number];
-/** The range for a page without all time. That page then uses its default. */
-export const presetRange = (range: AgentRangeKey) => (range === "all" ? undefined : range);
+/** All time has no period before it to compare with. */
+export const periodKeys = [...rangeKeys, "all"] as const;
+export type PeriodKey = (typeof periodKeys)[number];
 
 /** Keys of the prototype's `SORTS` in `agents.js`. */
 export type AgentSort = "interactions" | "incidents" | "rate" | "name";
@@ -24,10 +22,13 @@ export type AgentsView = "table" | "cards";
 /** A calendar day, `YYYY-MM-DD`. */
 export type IsoDay = `${number}-${number}-${number}`;
 
+/** What a page's date range can be: a preset, all time, or two days, both included. */
+export type Period = { range: PeriodKey } | { from: IsoDay; to: IsoDay };
+
 export type HomeQuery =
   | {
       /** All time when left out. */
-      range?: AgentRangeKey;
+      range?: PeriodKey;
       from?: never;
       to?: never;
       /** `incidents`: the Agents card opens in "Most incidents" mode (saved view). */
@@ -39,7 +40,7 @@ export type IntentsQuery = { filter?: IntentFilter };
 
 /** The Agents list state. The detail page gets the same query so Previous/Next walk the filtered list. */
 export type AgentsQuery = {
-  range?: RangeKey;
+  range?: Period;
   q?: string;
   sort?: AgentSort;
   /** One or more teams; repeated as `team=…&team=…`. */
@@ -71,10 +72,14 @@ function href(path: string, params: Params = {}): Route {
   return (query ? `${path}?${query}` : path) as Route;
 }
 
+/** All time is every page's default, so it is left out. */
+const periodParams = (period?: Period): Params =>
+  period && "range" in period && period.range === "all" ? {} : { ...period };
+
 const segment = (id: string) => encodeURIComponent(id);
 
 export function homeHref(query: HomeQuery = {}): Route {
-  const range = query.range && presetRange(query.range);
+  const range = query.range === "all" ? undefined : query.range;
   return href("/", { range, from: query.from, to: query.to, agents: query.agents });
 }
 
@@ -123,32 +128,39 @@ export function parseIntentOrigin(from: string | string[] | null | undefined) {
   }
 }
 
-type AgentQuery = Omit<AgentsQuery, "range"> & { range?: AgentRangeKey };
-
-function agentsParams(query: AgentQuery): Params {
+function agentsParams(query: AgentsQuery): Params {
   const { range, q, sort, team, inc, noowner, view } = query;
-  return { range, q, sort, team, inc, noowner, view };
+  return { ...periodParams(range), q, sort, team, inc, noowner, view };
 }
 
 export function agentsHref(query: AgentsQuery = {}): Route {
   return href("/agents", agentsParams(query));
 }
 
-export function agentHref(id: string, query: AgentQuery = {}): Route {
+export function agentHref(id: string, query: AgentsQuery = {}): Route {
   return href(`/agents/${segment(id)}`, agentsParams(query));
 }
 
-export function rangeHref(page: RangePage, range: RangeKey): Route {
-  return href(page, { range });
+export function rangeHref(page: RangePage, range: Period): Route {
+  return href(page, periodParams(range));
+}
+
+/** The page at `path` and `search` with another date range. The rest of its query stays. */
+export function withPeriod({ path, search }: { path: string; search: string }, period: Period) {
+  const params = new URLSearchParams(search);
+  for (const key of ["range", "from", "to"]) params.delete(key);
+  for (const [key, value] of Object.entries(periodParams(period))) params.set(key, String(value));
+  const query = params.toString();
+  return (query ? `${path}?${query}` : path) as Route;
 }
 
 /** The Tools and Users detail pages keep the list's range, so Back returns to the same one. */
-export function toolHref(name: string, range?: RangeKey): Route {
-  return href(`/tools/${segment(name)}`, { range });
+export function toolHref(name: string, range?: Period): Route {
+  return href(`/tools/${segment(name)}`, periodParams(range));
 }
 
-export function userHref(id: string, range?: RangeKey): Route {
-  return href(`/users/${segment(id)}`, { range });
+export function userHref(id: string, range?: Period): Route {
+  return href(`/users/${segment(id)}`, periodParams(range));
 }
 
 /** `q` fills in the list's search. */

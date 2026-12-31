@@ -2,14 +2,14 @@ import { Icon } from "@/components/ui/icon";
 import { riskKeys, risks } from "@/config/checks";
 import type { AgentDetail } from "@/lib/api/agents";
 import { formatNumber, percentOf } from "@/lib/format";
-import { agentRangeLabels } from "@/lib/ranges";
-import type { AgentRangeKey } from "@/lib/routes";
+import { periodLabels, periodName } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 
 const RING_TICKS = 18;
 
 export type IncidentTotalsProps = {
   detail: AgentDetail;
-  range: AgentRangeKey;
+  range: Period;
   onShowIncidents: () => void;
 };
 
@@ -17,7 +17,7 @@ export type IncidentTotalsProps = {
 export function IncidentTotals({ detail, range, onShowIncidents }: IncidentTotalsProps) {
   const { agent, intentCounts, previousIntentCounts } = detail;
   const { incidents, bySeverity } = agent;
-  const { current, previous } = agentRangeLabels[range];
+  const { previous } = periodLabels(range);
   const serious = bySeverity.C + bySeverity.H;
   const rate = percentOf(intentCounts.withIncident, intentCounts.all);
   const ringOn = rate ? Math.max(1, Math.round((rate / 100) * RING_TICKS)) : 0;
@@ -30,7 +30,7 @@ export function IncidentTotals({ detail, range, onShowIncidents }: IncidentTotal
     <section className="ag-box fp-sum">
       <div className="sl">
         <button type="button" className="ti" onClick={onShowIncidents}>
-          <span>Incidents</span> <b>{current.replace("in the ", "")}</b>
+          <span>Incidents</span> <b>{periodName(range)}</b>
           <Icon name="chevR" />
         </button>
         <p className="su">

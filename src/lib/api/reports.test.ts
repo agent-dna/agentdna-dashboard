@@ -115,7 +115,7 @@ beforeEach(() => {
 describe("reports counted from the API's lists", () => {
   it("counts the incidents of the range and of the one before", async () => {
     const { getIncidentReport } = await import("./incidents");
-    const result = await getIncidentReport("24h");
+    const result = await getIncidentReport({ range: "24h" });
     if (!result.ok) throw new Error(result.error);
     expect(result.data).toMatchObject({
       total: 2,

@@ -5,9 +5,9 @@ import { Suspense } from "react";
 import { LoadError } from "@/components/layout/load-error";
 import { Main } from "@/components/layout/main";
 import { TopBar } from "@/components/layout/top-bar";
-import { RangeTabs } from "@/components/report/range-tabs";
+import { PeriodPicker } from "@/components/report/period-picker";
 import { getTools } from "@/lib/api/tools";
-import { rangeSearchSchema } from "@/lib/ranges";
+import { parsePeriod } from "@/lib/ranges";
 
 import { ToolsView } from "./_components/tools-view";
 
@@ -24,14 +24,14 @@ export default function ToolsPage({ searchParams }: PageProps<"/tools">) {
 }
 
 async function Tools({ searchParams }: Pick<PageProps<"/tools">, "searchParams">) {
-  const { range } = rangeSearchSchema.parse(await searchParams);
+  const range = parsePeriod(await searchParams);
   const result = await getTools(range);
   if (!result.ok && result.error === "unauthorized") redirect("/login");
 
   return (
     <>
       <TopBar title="Services">
-        <RangeTabs page="/tools" value={range} />
+        <PeriodPicker period={range} />
       </TopBar>
       <div className="ag-page fs-page">
         {result.ok ? (

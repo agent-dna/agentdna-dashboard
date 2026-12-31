@@ -257,6 +257,11 @@ const sizeOf = (query, fallback) => Number(query.get("pageSize")) || fallback;
 const since = (query) =>
   ({ "7d": NOW - 168 * HOUR, "30d": NOW - 720 * HOUR, all: 0 })[query.get("range")] ??
   NOW - 24 * HOUR;
+/** `?range=`, or `?from=&to=`: two UTC days, both included. */
+const isIn = (query, time) =>
+  query.get("from")
+    ? time >= Date.parse(query.get("from")) && time < Date.parse(query.get("to")) + 24 * HOUR
+    : time >= since(query);
 function hop(rows) {
   const flagged = rows.filter((row) => flaggedCodes.includes(row.code)).length;
   return {
@@ -419,9 +424,9 @@ const ok = (data, message = "") => ({ status: 200, data, message });
 const get = {
   "/session": (_, isAdmin) =>
     ok({
-      email: isAdmin ? "admin@example.com" : users[0].email,
-      name: isAdmin ? "Alex Admin" : users[0].userName,
-      did: isAdmin ? did("adm", 0) : users[0].userID,
+      email: isAdmin ? admin.email : users[0].email,
+      name: isAdmin ? admin.userName : users[0].userName,
+      did: isAdmin ? admin.userID : users[0].userID,
       org_id: "MOCK",
       is_admin: isAdmin,
       has_api_key: true,
@@ -739,7 +744,7 @@ const get = {
     });
   },
   "/observability-graph": (query) => {
-    const rows = interactions.filter((row) => row.time >= since(query));
+    const rows = interactions.filter((row) => isIn(query, row.time));
     const active = new Set(rows.flatMap((row) => [row.from, row.to]).filter(isAgent));
     const called = new Set(rows.filter((row) => row.isAppCall).map((row) => row.to));
     return ok({
@@ -763,7 +768,7 @@ const get = {
     });
   },
   "/observability-users": (query) => {
-    const rows = interactions.filter((r) => r.time >= since(query) && r.type === "trigger");
+    const rows = interactions.filter((r) => isIn(query, r.time) && r.type === "trigger");
     const list = [...groupBy(rows, (row) => row.from)].map(([userDID, group]) => {
       const user = users.find((u) => u.userID === userDID);
       return {
@@ -781,7 +786,7 @@ const get = {
   },
   "/observability-summary": () => ok({}),
   "/observability-paths": (query) => {
-    const rows = interactions.filter((row) => row.time >= since(query));
+    const rows = interactions.filter((row) => isIn(query, row.time));
     const triggers = rows.filter((row) => row.type === "trigger");
     const keyed = groupBy(triggers, (row) => `${row.from}|${row.to}|${row.appIndex}`);
     const list = [...keyed].map(([, group]) => {
@@ -808,7 +813,7 @@ const get = {
     if (!user) return missing("user");
     const rows = interactions.filter(
       (row) =>
-        row.time >= since(query) &&
+        isIn(query, row.time) &&
         intents.find((intent) => intent.intentID === row.intentID).user === user,
     );
     return ok({
@@ -824,7 +829,7 @@ const get = {
   },
   "/observability-app-flow": (query) => {
     const calls = interactions.filter(
-      (row) => row.time >= since(query) && row.to === query.get("appDID"),
+      (row) => isIn(query, row.time) && row.to === query.get("appDID"),
     );
     const ids = new Set(calls.map((row) => row.intentID));
     return ok({
@@ -856,7 +861,7 @@ const get = {
     );
     if (!user) return missing("user");
     const list = intents
-      .filter((intent) => intent.user === user && intent.startedAt >= since(query))
+      .filter((intent) => intent.user === user && isIn(query, intent.startedAt))
       .filter((intent) => rowsOf(intent.intentID).some((r) => r.to === query.get("agentDID")))
       .filter((intent) => tookPart(intent.intentID, [query.get("peerDID")]))
       .filter(
@@ -1097,9 +1102,13 @@ createServer(async (request, response) => {
     if (publicPost.signsIn && result.status === 200)
       headers["Set-Cookie"] = session(publicPost.signsIn);
   } else if (!token) result = { status: 401, message: "not logged in" };
-  else if (request.method === "GET")
+  else if (request.method === "GET") {
     result = get[url.pathname]?.(url.searchParams, isAdmin) ?? missing("endpoint");
-  else if (!isAdmin && !memberPosts.includes(url.pathname))
+    const from = url.searchParams.get("from");
+    // The dashboard takes this as the sign that the dates were used.
+    if (from && result.data && url.pathname.startsWith("/observability-"))
+      Object.assign(result.data, { from, to: url.searchParams.get("to") });
+  } else if (!isAdmin && !memberPosts.includes(url.pathname))
     result = { status: 403, message: "admin access required" };
   else {
     const isJson = request.headers["content-type"]?.includes("json");

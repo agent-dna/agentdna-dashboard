@@ -16,8 +16,16 @@ import { type AgentRecord, getAgentRecords } from "@/lib/api/registry";
 import { getThreatsSince, groupThreats, severityCounts, type Threat } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
 import { percentOf } from "@/lib/format";
-import { countPerSlot, type PeriodTimes, slotLabels, timesOf } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import {
+  ALL_TIME,
+  countPerSlot,
+  isWithin,
+  loadFrom,
+  type Period,
+  type PeriodTimes,
+  slotLabels,
+  timesOfAny,
+} from "@/lib/ranges";
 
 type SeverityCounts = Record<RiskKey, number>;
 
@@ -138,7 +146,7 @@ export type UserSources = {
   /** In the range and in the period before. */
   intents: readonly Intent[];
   threats: readonly Threat[];
-  start: number;
+  times: PeriodTimes;
   now: number;
   viewer: { email: string; isAdmin: boolean };
 };
@@ -152,13 +160,13 @@ function rateOf(intents: readonly Intent[], threats: readonly Threat[]) {
 }
 
 export function toUserList(sources: UserSources): UserList {
-  const { people, intents, threats, active, everActive, start, now, viewer } = sources;
+  const { people, intents, threats, active, everActive, times, now, viewer } = sources;
   const agentName = new Map(sources.agents.map((agent) => [agent.agentID, agent.agentName]));
   const personOf = personByDid(people);
   const isByUser = ({ intent }: Threat) =>
     intent !== undefined && personOf(intent.initiatorDID) !== undefined;
-  const isInRange = (intent: Intent) => Date.parse(intent.startedAt) >= start;
-  const current = threats.filter((threat) => threat.time >= start);
+  const isInRange = (intent: Intent) => isWithin(times, Date.parse(intent.startedAt));
+  const current = threats.filter((threat) => isWithin(times, threat.time));
 
   return {
     users: people.map((person): User => {
@@ -194,7 +202,8 @@ export function toUserList(sources: UserSources): UserList {
         joinedAt: person.createdAt,
       };
     }),
-    previousIncidents: threats.filter((threat) => threat.time < start && isByUser(threat)).length,
+    previousIncidents: threats.filter((threat) => threat.time < times.start && isByUser(threat))
+      .length,
     otherIncidents: current.filter(
       ({ intent }) => intent !== undefined && !personOf(intent.initiatorDID),
     ).length,
@@ -206,15 +215,15 @@ export function toUserList(sources: UserSources): UserList {
   };
 }
 
-const getSources = cache(async (range: RangeKey): Promise<ApiResult<UserSources>> => {
+const getSources = cache(async (period: Period): Promise<ApiResult<UserSources>> => {
   const now = await getNow();
-  const { start, previousStart } = timesOf({ range }, now);
+  const { previousStart } = loadFrom(period, now);
   const [account, people, agents, active, everActive, intents, threats] = await Promise.all([
     getAccount(),
     getPeople(),
     getAgentRecords(),
-    getActiveUsers(range),
-    getActiveUsers("all"),
+    getActiveUsers(period),
+    getActiveUsers(ALL_TIME),
     getIntentsSince("all", previousStart),
     getThreatsSince(previousStart),
   ]);
@@ -235,7 +244,10 @@ const getSources = cache(async (range: RangeKey): Promise<ApiResult<UserSources>
       everActive: everActive.data,
       intents: intents.data.items,
       threats: threats.data.items,
-      start,
+      times: timesOfAny(period, now, [
+        ...intents.data.items.map(({ startedAt }) => Date.parse(startedAt)),
+        ...threats.data.items.map(({ time }) => time),
+      ]),
       now,
       viewer: { email: account.data.email, isAdmin: account.data.is_admin },
     },
@@ -243,8 +255,8 @@ const getSources = cache(async (range: RangeKey): Promise<ApiResult<UserSources>
 });
 
 /** Everything the Users page shows for a date range. */
-export async function getUsers(range: RangeKey): Promise<ApiResult<UserList>> {
-  const sources = await getSources(range);
+export async function getUsers(period: Period): Promise<ApiResult<UserList>> {
+  const sources = await getSources(period);
   return sources.ok ? { ...sources, data: toUserList(sources.data) } : sources;
 }
 
@@ -278,7 +290,7 @@ export type UserInfo = z.infer<typeof userInfoSchema>;
 const MAX_CREDENTIALS = 100;
 
 /** Everything one user's page shows for a date range. Only an admin may open somebody else's. */
-export async function getUser(id: string, range: RangeKey): Promise<ApiResult<UserDetail>> {
+export async function getUser(id: string, period: Period): Promise<ApiResult<UserDetail>> {
   const [info, sources, paths] = await Promise.all([
     apiGet(
       "/user-info",
@@ -288,8 +300,8 @@ export async function getUser(id: string, range: RangeKey): Promise<ApiResult<Us
       },
       userInfoSchema,
     ),
-    getSources(range),
-    getActivityPaths(range),
+    getSources(period),
+    getActivityPaths(period),
   ]);
   if (!info.ok) return info;
   if (!sources.ok) return sources;
@@ -310,7 +322,7 @@ export async function getUser(id: string, range: RangeKey): Promise<ApiResult<Us
   return {
     ...sources,
     data: {
-      ...toUserActivity(user, sources.data, range),
+      ...toUserActivity(user, sources.data),
       user,
       isAllowed: typeof info.data.user.status === "boolean" ? info.data.user.status : null,
       canManage: sources.data.viewer.isAdmin,
@@ -326,8 +338,10 @@ export async function getUser(id: string, range: RangeKey): Promise<ApiResult<Us
   };
 }
 
-const intentsInRange = (user: User, { intents, start }: UserSources) =>
-  intents.filter((intent) => startedBy(user, intent) && Date.parse(intent.startedAt) >= start);
+const intentsInRange = (user: User, { intents, times }: UserSources) =>
+  intents.filter(
+    (intent) => startedBy(user, intent) && isWithin(times, Date.parse(intent.startedAt)),
+  );
 
 function appsOf(user: User, sources: UserSources) {
   const apps = new Map<string, { id: string; name: string; intents: number }>();
@@ -341,11 +355,11 @@ function appsOf(user: User, sources: UserSources) {
 }
 
 /** What the user did in the range, and what went wrong. */
-export function toUserActivity(user: User, sources: UserSources, range: RangeKey) {
-  const { agents, threats, start, now, people } = sources;
+export function toUserActivity(user: User, sources: UserSources) {
+  const { agents, threats, times, now, people } = sources;
   const own = intentsInRange(user, sources);
   const current = threats.filter(
-    (threat) => threat.time >= start && startedBy(user, threat.intent),
+    (threat) => isWithin(times, threat.time) && startedBy(user, threat.intent),
   );
   const record = new Map(agents.map((agent) => [agent.agentID, agent]));
   const personOf = personByDid(people);
@@ -390,7 +404,7 @@ export function toUserActivity(user: User, sources: UserSources, range: RangeKey
   return {
     deployedAgents: deployed.length,
     bySeverity: severityCounts(current),
-    trend: toTrend(current, timesOf({ range }, now)),
+    trend: toTrend(current, times),
     agents: [...agentIds]
       .map((id): UserAgent => {
         const deployer = record.get(id)?.deployer;

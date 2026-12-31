@@ -19,8 +19,8 @@ import { Icon } from "@/components/ui/icon";
 import { checkKeys, checkOrOther, checks, riskKeys, riskRank, risks } from "@/config/checks";
 import type { ErrorCode, Incident, IncidentReport } from "@/lib/api/incidents";
 import { formatCount, formatMinutesAgo, formatNumber, percentOf } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 import { useOpenIntent } from "@/lib/use-open-intent";
 
 type Row = Incident & { error: ErrorCode };
@@ -184,7 +184,7 @@ const columns: GridColumn<Row>[] = [
   },
 ];
 
-export function IncidentsView({ report, range }: { report: IncidentReport; range: RangeKey }) {
+export function IncidentsView({ report, range }: { report: IncidentReport; range: Period }) {
   const openIntent = useOpenIntent();
   const tableRef = useRef<HTMLDivElement>(null);
   /** The code picked in the chart. `pick` restarts the table, even for the same code. */
@@ -315,7 +315,7 @@ function IncidentsReport({
   onCode,
 }: {
   report: IncidentReport;
-  range: RangeKey;
+  range: Period;
   onCode: (code: number) => void;
 }) {
   const { total, codes } = report;
@@ -336,7 +336,7 @@ function IncidentsReport({
           <Trend
             current={total}
             previous={report.previousTotal}
-            period={rangeLabels[range].previous}
+            period={periodLabels(range).previous}
           />
         }
       >
@@ -379,7 +379,7 @@ function IncidentsReport({
       <section className="fr-c fr-top">
         <div className="fs-h">
           <b>
-            Top 5 incident codes<span>{rangeLabels[range].current}</span>
+            Top 5 incident codes<span>{periodLabels(range).current}</span>
           </b>
           <div className="fr-k">
             {checkKeys.map((check) => (

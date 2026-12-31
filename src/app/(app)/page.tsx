@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { PeriodPicker } from "@/components/report/period-picker";
 import { LoadError } from "@/components/layout/load-error";
 import { Main } from "@/components/layout/main";
 import { TopBar } from "@/components/layout/top-bar";
@@ -9,7 +10,6 @@ import { getHomeReport } from "@/lib/api/home";
 import { parsePeriod } from "@/lib/ranges";
 
 import { HomeView } from "./_components/home-view";
-import { PeriodPicker } from "./_components/period-picker";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -31,7 +31,7 @@ async function Home({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   return (
     <>
       <TopBar title="Home">
-        <PeriodPicker period={period} now={result.ok ? result.receivedAt : undefined} />
+        <PeriodPicker period={period} now={result.ok ? result.receivedAt : undefined} hasKeys />
       </TopBar>
       <div className="content">
         {result.ok ? (

@@ -16,7 +16,7 @@ import { riskKeys, riskRank, risks } from "@/config/checks";
 import { setCredentialStatus } from "@/lib/api/actions";
 import type { UserDetail, UserIncident, UserIntent } from "@/lib/api/users";
 import { formatCount, formatMinutesAgo, formatNumber, percentOf } from "@/lib/format";
-import { agentHref, type RangeKey, toolHref } from "@/lib/routes";
+import { agentHref, type Period, toolHref } from "@/lib/routes";
 import { useOpenIntent } from "@/lib/use-open-intent";
 
 type Agent = UserDetail["agents"][number];
@@ -419,7 +419,7 @@ const agentColumns: GridColumn<Agent>[] = [
   openColumn,
 ];
 
-export function UserAgentsTable({ agents, range }: { agents: Agent[]; range: RangeKey }) {
+export function UserAgentsTable({ agents, range }: { agents: Agent[]; range: Period }) {
   const router = useRouter();
   return (
     <DataGrid
@@ -632,7 +632,7 @@ export function UserAppsTable({
 }: {
   apps: App[];
   intents: number;
-  range: RangeKey;
+  range: Period;
 }) {
   const router = useRouter();
   return (

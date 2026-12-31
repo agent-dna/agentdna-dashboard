@@ -10,8 +10,8 @@ import {
   getActiveUsers,
   getActivityGraph,
   getActivityPaths,
+  getObserved,
 } from "@/lib/api/activity";
-import { apiGet } from "@/lib/api/client";
 import { getNow } from "@/lib/api/now";
 import { listOf } from "@/lib/api/pages";
 import { getPeople, type Person, personByDid } from "@/lib/api/people";
@@ -19,8 +19,7 @@ import { type AgentRecord, getAgentRecords } from "@/lib/api/registry";
 import { getThreatsSince } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
 import { shortenId } from "@/lib/format";
-import { timesOf } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import { isLimited, type Period, timesOf } from "@/lib/ranges";
 
 /** Calls that were stopped (`flagged`), or let through with doubts (`elevated`). */
 type Risks = { elevated: number; flagged: number };
@@ -53,15 +52,15 @@ export type Observability = {
 };
 
 /** Who used which agents, and which apps those called. The rest is loaded when a path is picked. */
-export async function getObservability(range: RangeKey): Promise<ApiResult<Observability>> {
-  const { start } = timesOf({ range }, await getNow());
+export async function getObservability(range: Period): Promise<ApiResult<Observability>> {
+  const times = isLimited(range) ? timesOf(range, await getNow()) : null;
   const [graph, users, paths, agents, people, threats] = await Promise.all([
     getActivityGraph(range),
     getActiveUsers(range),
     getActivityPaths(range),
     getAgentRecords(),
     getPeople(),
-    getThreatsSince(start),
+    getThreatsSince(times?.start ?? 0),
   ]);
   if (!graph.ok) return graph;
   if (!users.ok) return users;
@@ -75,7 +74,10 @@ export async function getObservability(range: RangeKey): Promise<ApiResult<Obser
       // Only details come from these three: the plane works without them.
       agents: agents.ok ? agents.data.items : [],
       people: people.ok ? people.data : [],
-      incidents: threats.ok && threats.data.isComplete ? threats.data.items.length : null,
+      incidents:
+        threats.ok && threats.data.isComplete
+          ? threats.data.items.filter(({ time }) => !times || time < times.end).length
+          : null,
     }),
   };
 }
@@ -230,7 +232,7 @@ export type AgentFlow = {
 };
 
 export type FlowQuery = {
-  range: RangeKey;
+  range: Period;
   agentId: string;
   peerId?: string;
 } & ({ userId: string; appId?: string } | { userId?: undefined; appId: string });
@@ -250,9 +252,10 @@ export async function getAgentFlow(query: FlowQuery): Promise<ApiResult<AgentFlo
       .sort((a, b) => b.intents - a.intents || a.name.localeCompare(b.name));
 
   if (query.userId === undefined) {
-    const result = await apiGet(
+    const result = await getObserved(
       "/observability-app-flow",
-      { appDID: query.appId, agentDID, peerDID, range },
+      range,
+      { appDID: query.appId, agentDID, peerDID },
       appFlowSchema,
     );
     if (!result.ok) return result;
@@ -267,9 +270,10 @@ export async function getAgentFlow(query: FlowQuery): Promise<ApiResult<AgentFlo
     };
   }
 
-  const result = await apiGet(
+  const result = await getObserved(
     "/observability-agent-flow",
-    { ...userQuery(query.userId), agentDID, peerDID, range },
+    range,
+    { ...userQuery(query.userId), agentDID, peerDID },
     agentFlowSchema,
   );
   if (!result.ok) return result;
@@ -317,7 +321,7 @@ const runsSchema = z.object({
 export type GraphRun = z.infer<typeof runsSchema>["intentsList"][number];
 
 export type RunsQuery = {
-  range: RangeKey;
+  range: Period;
   userId: string;
   agentId: string;
   peerId?: string;
@@ -328,14 +332,14 @@ export type RunsQuery = {
 export async function getRuns(
   query: RunsQuery,
 ): Promise<ApiResult<{ total: number; runs: GraphRun[] }>> {
-  const result = await apiGet(
+  const result = await getObserved(
     "/observability-intents",
+    query.range,
     {
       ...userQuery(query.userId),
       agentDID: query.agentId,
       peerDID: query.peerId,
       appDID: query.appId,
-      range: query.range,
     },
     runsSchema,
   );

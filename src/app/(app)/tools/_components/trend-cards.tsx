@@ -5,8 +5,8 @@ import { trendScale } from "@/components/report/trend-scale";
 import { checks } from "@/config/checks";
 import type { CountByCheck, ToolTrends } from "@/lib/api/tools";
 import { formatNumber } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 
 import { checkTips } from "../_lib";
 
@@ -16,7 +16,7 @@ export type TrendCardsProps = {
   trends: ToolTrends;
   totals: CountByCheck;
   previousTotals: CountByCheck;
-  range: RangeKey;
+  range: Period;
 };
 
 /** GRADE and CBAC incidents over time, side by side on one scale so the two can be compared. */
@@ -24,7 +24,7 @@ export function TrendCards({ trends, totals, previousTotals, range }: TrendCards
   const scale = trendScale(
     Math.max(...trendKeys.flatMap((key) => trends[key].map((point) => point.value))),
   );
-  const { current, previous: period } = rangeLabels[range];
+  const { current, previous: period } = periodLabels(range);
 
   return trendKeys.map((key) => {
     const { label, description, color } = checks[key];
@@ -34,6 +34,7 @@ export function TrendCards({ trends, totals, previousTotals, range }: TrendCards
     const change = total - previous;
     const percent = previous ? Math.abs((change / previous) * 100) : 100;
     const amount = formatNumber(Math.abs(change));
+    const isCompared = period !== null;
     const changeText = change
       ? `${amount} ${change > 0 ? "more" : "fewer"} than the ${period}`
       : "no change";
@@ -46,22 +47,24 @@ export function TrendCards({ trends, totals, previousTotals, range }: TrendCards
         </div>
         <div className="tl-n">
           <b>{formatNumber(total)}</b>
-          <p className={change > 0 ? "up" : change < 0 ? "down" : undefined}>
-            {change ? (
-              <>
-                <span>
-                  {change > 0 ? "+" : "−"} {amount}
-                </span>
-                <i>{percent < 0.1 ? "<0.1" : percent.toFixed(1)}%</i>
-              </>
-            ) : (
-              <span>No change</span>
-            )}
-            <em>vs {period}</em>
-          </p>
+          {isCompared ? (
+            <p className={change > 0 ? "up" : change < 0 ? "down" : undefined}>
+              {change ? (
+                <>
+                  <span>
+                    {change > 0 ? "+" : "−"} {amount}
+                  </span>
+                  <i>{percent < 0.1 ? "<0.1" : percent.toFixed(1)}%</i>
+                </>
+              ) : (
+                <span>No change</span>
+              )}
+              <em>vs {period}</em>
+            </p>
+          ) : null}
         </div>
         <TrendPlot
-          label={`${label} incidents ${current}: ${formatNumber(total)}, ${changeText}`}
+          label={`${label} incidents ${current}: ${formatNumber(total)}${isCompared ? `, ${changeText}` : ""}`}
           lines={[{ label, color, values: points.map((point) => point.value) }]}
           axis={points.map((point) => point.axis)}
           scale={scale}

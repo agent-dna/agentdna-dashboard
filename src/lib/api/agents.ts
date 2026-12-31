@@ -7,9 +7,9 @@ import type { RiskKey } from "@/config/checks";
 import { getAccount } from "@/lib/api/account";
 import { type ActivityGraph, getActivityGraph } from "@/lib/api/activity";
 import { apiGet } from "@/lib/api/client";
-import { type Intent, intentSchema } from "@/lib/api/intents";
+import { getAgentIntentsSince, type Intent } from "@/lib/api/intents";
 import { getNow } from "@/lib/api/now";
-import { getAllPages, listOf } from "@/lib/api/pages";
+import { listOf } from "@/lib/api/pages";
 import { getPeople, nameOfDid, type Person, personByDid } from "@/lib/api/people";
 import { type AgentRecord, getAgentRecords } from "@/lib/api/registry";
 import {
@@ -21,8 +21,16 @@ import {
 } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
 import { shortenId } from "@/lib/format";
-import { allTimeOf, countPerSlot, type PeriodTimes, slotLabels, timesOf } from "@/lib/ranges";
-import type { AgentRangeKey, RangeKey } from "@/lib/routes";
+import {
+  ALL_TIME,
+  countPerSlot,
+  isWithin,
+  loadFrom,
+  type Period,
+  type PeriodTimes,
+  slotLabels,
+  timesOfAny,
+} from "@/lib/ranges";
 
 const MINUTE = 60_000;
 
@@ -124,7 +132,7 @@ export function toFleetReport(
   threats: readonly Threat[],
   times: PeriodTimes,
 ): FleetReport {
-  const current = threats.filter(({ time }) => time >= times.start);
+  const current = threats.filter(({ time }) => isWithin(times, time));
   const before = threats.filter(({ time }) => time < times.start);
   const isCritical = ({ severity }: Threat) => severity === "C";
   const nameOf = new Map(agents.map(({ id, name }) => [id, name]));
@@ -148,22 +156,26 @@ export function toFleetReport(
 }
 
 /** What both functions below need. `cache`: a page asks once, however many parts use it. */
-const loadFleet = cache(async (range: AgentRangeKey) => {
+const loadFleet = cache(async (period: Period) => {
   const now = await getNow();
-  const times = range === "all" ? allTimeOf([0], now) : timesOf({ range }, now);
   const [records, graph, everything, people, threats, account] = await Promise.all([
     getAgentRecords(),
-    getActivityGraph(range),
+    getActivityGraph(period),
     // The list doesn't say which agents are revoked. This does, for agents that ever ran.
-    getActivityGraph("all"),
+    getActivityGraph(ALL_TIME),
     getPeople(),
-    getThreatsSince(times.previousStart),
+    getThreatsSince(loadFrom(period, now).previousStart),
     getAccount(),
   ]);
   if (!records.ok) return records;
   if (!graph.ok) return graph;
   if (!everything.ok) return everything;
   if (!threats.ok) return threats;
+  const times = timesOfAny(
+    period,
+    now,
+    threats.data.items.map(({ time }) => time),
+  );
   const agents = toAgents({
     records: records.data.items,
     graph: graph.data,
@@ -172,7 +184,7 @@ const loadFleet = cache(async (range: AgentRangeKey) => {
     ),
     // Without it owners show as DIDs.
     people: people.ok ? people.data : [],
-    threats: threats.data.items.filter(({ time }) => time >= times.start),
+    threats: threats.data.items.filter(({ time }) => isWithin(times, time)),
   });
   return {
     ok: true as const,
@@ -187,8 +199,8 @@ const loadFleet = cache(async (range: AgentRangeKey) => {
 });
 
 /** Everything the Agents page shows for a date range. */
-export async function getAgents(range: RangeKey): Promise<ApiResult<AgentList>> {
-  const fleet = await loadFleet(range);
+export async function getAgents(period: Period): Promise<ApiResult<AgentList>> {
+  const fleet = await loadFleet(period);
   if (!fleet.ok) return fleet;
   const { agents, threats, times, canManage } = fleet.data;
   return {
@@ -323,9 +335,9 @@ export function toAgentDetail({
 
   const minutesSince = (time: number) => Math.max(0, (now - time) / MINUTE);
   const own = threats.filter(({ from }) => from.did === id);
-  const current = own.filter(({ time }) => time >= times.start);
+  const current = own.filter(({ time }) => isWithin(times, time));
   const withIncident = new Set(own.map(({ intentId }) => intentId));
-  const isCurrent = ({ startedAt }: Intent) => Date.parse(startedAt) >= times.start;
+  const isCurrent = ({ startedAt }: Intent) => isWithin(times, Date.parse(startedAt));
   const counts = (list: readonly Intent[]): IntentCounts => ({
     all: list.length,
     withIncident: list.filter(({ intentID }) => withIncident.has(intentID)).length,
@@ -357,7 +369,7 @@ export function toAgentDetail({
     intentCounts: counts(currentIntents),
     previousIntentCounts:
       times.previousStart < times.start
-        ? counts(intents.filter((intent) => !isCurrent(intent)))
+        ? counts(intents.filter(({ startedAt }) => Date.parse(startedAt) < times.start))
         : null,
     intents: currentIntents.map((intent) => ({
       id: intent.intentID,
@@ -423,21 +435,14 @@ async function getTrustScores(agentDID: string): Promise<TrustScore[]> {
 }
 
 /** Everything the page of one agent shows for a date range. `not_found` when it isn't in the list. */
-export async function getAgentDetail(
-  id: string,
-  range: AgentRangeKey,
-): Promise<ApiResult<AgentDetail>> {
-  const since = range === "all" ? 0 : timesOf({ range }, await getNow()).previousStart;
+export async function getAgentDetail(id: string, period: Period): Promise<ApiResult<AgentDetail>> {
+  const { previousStart } = loadFrom(period, await getNow());
   // Not awaited: they come from the CBAC service, which can be slow or down.
   const trust = getTrustScores(id);
   const [fleet, info, intents] = await Promise.all([
-    loadFleet(range),
+    loadFleet(period),
     apiGet("/agent-info", { agentDID: id, credentialsPageSize: 100 }, agentInfoSchema),
-    getAllPages("/agent-intents", "intentsList", intentSchema, {
-      idOf: ({ intentID }) => intentID,
-      query: { agentDID: id },
-      isOld: ({ startedAt }) => Date.parse(startedAt) < since,
-    }),
+    getAgentIntentsSince(id, previousStart),
   ]);
   if (!fleet.ok) return fleet;
   const { agents, threats, canManage } = fleet.data;
@@ -452,16 +457,10 @@ export async function getAgentDetail(
     info: info.data,
     intents: intents.data.items,
     threats,
-    times:
-      range === "all"
-        ? allTimeOf(
-            [
-              ...intents.data.items.map(({ startedAt }) => Date.parse(startedAt)),
-              ...threats.filter(({ from }) => from.did === id).map(({ time }) => time),
-            ],
-            fleet.receivedAt,
-          )
-        : fleet.data.times,
+    times: timesOfAny(period, fleet.receivedAt, [
+      ...intents.data.items.map(({ startedAt }) => Date.parse(startedAt)),
+      ...threats.filter(({ from }) => from.did === id).map(({ time }) => time),
+    ]),
     now: fleet.receivedAt,
   });
   return detail

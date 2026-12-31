@@ -7,6 +7,7 @@ import { getActiveUsers } from "@/lib/api/activity";
 import { getAllPages } from "@/lib/api/pages";
 import type { ApiResult } from "@/lib/api/types";
 import { shortenId } from "@/lib/format";
+import { ALL_TIME } from "@/lib/ranges";
 
 const personSchema = z.object({
   /** Empty for a person without a DID. */
@@ -31,7 +32,7 @@ export const getPeople = cache(async (): Promise<ApiResult<Person[]>> => {
   const [list, active] = await Promise.all([
     getAllPages("/users-list", "usersList", personSchema, { idOf: ({ email }) => email }),
     // `/users-list` has one DID per person. People who changed it have more.
-    getActiveUsers("all"),
+    getActiveUsers(ALL_TIME),
   ]);
   if (!list.ok) return list;
   const users = active.ok ? active.data : [];

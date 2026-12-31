@@ -9,12 +9,22 @@ import { Icon } from "@/components/ui/icon";
 import { Segmented } from "@/components/ui/segmented";
 import { isTyping } from "@/components/workspace/shortcuts-handler";
 import { formatDay, isAllTime, isIsoDay, type Period, periodProblem } from "@/lib/ranges";
-import { homeHref, type IsoDay, rangeKeys } from "@/lib/routes";
+import { type IsoDay, rangeKeys, withPeriod } from "@/lib/routes";
 
 const options = rangeKeys.map((value) => ({ value, label: value }));
 
-/** 24h / 7d / 30d, or under Custom all time or two dates. Kept in the URL. The keys 1, 2 and 3 pick a preset. */
-export function PeriodPicker({ period, now }: { period: Period; now: number | undefined }) {
+/** 24h / 7d / 30d, or under Custom all time or two dates. Kept in the URL of the page it is on. */
+export function PeriodPicker({
+  period,
+  now,
+  hasKeys = false,
+}: {
+  period: Period;
+  /** When the data was loaded. */
+  now?: number;
+  /** The keys 1, 2 and 3 pick a preset. */
+  hasKeys?: boolean;
+}) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(period);
@@ -24,11 +34,12 @@ export function PeriodPicker({ period, now }: { period: Period; now: number | un
   const change = (next: Period) =>
     startTransition(() => {
       setShown(next);
-      router.push(homeHref(next), { scroll: false });
+      const { pathname: path, search } = window.location;
+      router.push(withPeriod({ path, search }, next), { scroll: false });
     });
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return;
+    if (!hasKeys || event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return;
     const range = { 1: rangeKeys[0], 2: rangeKeys[1], 3: rangeKeys[2] }[event.key];
     if (range) change({ range });
   });

@@ -19,8 +19,8 @@ import { Icon } from "@/components/ui/icon";
 import { checks } from "@/config/checks";
 import type { Tool, ToolList } from "@/lib/api/tools";
 import { formatNumber, shortenId } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import { type RangeKey, toolHref } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import { type Period, toolHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { checkShares, checkTips, splitKeys, splitLabels, totalOf } from "../_lib";
@@ -188,12 +188,12 @@ const columnsFor = (averageRate: number): GridColumn<Tool>[] => [
   },
 ];
 
-export function ToolsView({ list, range }: { list: ToolList; range: RangeKey }) {
+export function ToolsView({ list, range }: { list: ToolList; range: Period }) {
   const router = useRouter();
   const { tools, trends, byCheck, previousByCheck, intents, incidentRate } = list;
   const incidents = totalOf(byCheck);
   const shares = checkShares(byCheck);
-  const { current, previous } = rangeLabels[range];
+  const { current, previous } = periodLabels(range);
   const agents = new Set(tools.flatMap((tool) => tool.agents.map((agent) => agent.id)));
 
   const props = useMemo<PropMap<Tool>>(

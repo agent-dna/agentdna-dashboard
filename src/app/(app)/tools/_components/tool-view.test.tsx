@@ -57,7 +57,7 @@ it("filters by tab and opens the intent", async () => {
   const user = userEvent.setup();
   render(
     <OverlayProvider>
-      <ToolView detail={detail} range="30d" />
+      <ToolView detail={detail} range={{ range: "30d" }} />
     </OverlayProvider>,
   );
   expect(screen.getByText("Find invoice 12")).toBeInTheDocument();
@@ -74,7 +74,7 @@ it("shows the agents before their scores are there", async () => {
   const { promise: scores, resolve } = Promise.withResolvers<Awaited<ToolDetail["scores"]>>();
   render(
     <OverlayProvider>
-      <ToolView detail={{ ...detail, scores }} range="30d" />
+      <ToolView detail={{ ...detail, scores }} range={{ range: "30d" }} />
     </OverlayProvider>,
   );
   await user.click(screen.getByRole("tab", { name: /Agents/ }));

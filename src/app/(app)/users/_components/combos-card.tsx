@@ -5,8 +5,8 @@ import { type ComponentType, type PointerEvent, type ReactNode, use, useState } 
 import type { Combo, Combos } from "@/lib/api/combos";
 import type { ApiResult } from "@/lib/api/types";
 import { formatCount } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import { periodName } from "@/lib/ranges";
+import type { Period } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 import { shareText } from "../_lib";
@@ -35,7 +35,7 @@ const charts: Record<
   Cards: { Chart: CardsChart, pick: (combos) => combos.slice(0, 4) },
 };
 
-type Props = { range: RangeKey; combos: Promise<ApiResult<Combos>> };
+type Props = { range: Period; combos: Promise<ApiResult<Combos>> };
 
 /** Which agents and apps this person's intents used together, in the style the viewer picked. */
 export function CombosCard({ range, combos }: Props) {
@@ -115,7 +115,7 @@ export function CombosCard({ range, combos }: Props) {
 }
 
 /** The card while its data loads. */
-export const CombosLoading = ({ range }: { range: RangeKey }) => (
+export const CombosLoading = ({ range }: { range: Period }) => (
   <CombosFrame range={range}>
     <p className="usr-none" role="status">
       Loading…
@@ -128,7 +128,7 @@ function CombosFrame({
   footer,
   children,
 }: {
-  range: RangeKey;
+  range: Period;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -136,7 +136,7 @@ function CombosFrame({
     <section className="ag-box usr-pr" aria-label="Agents and apps used together">
       <div className="bh">
         <b>Agents and apps used together</b>
-        <span className="faint">{rangeLabels[range].current.replace("in the ", "")}</span>
+        <span className="faint">{periodName(range)}</span>
       </div>
       {children}
       {footer}

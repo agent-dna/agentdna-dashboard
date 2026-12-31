@@ -4,13 +4,14 @@ import Link from "next/link";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useState } from "react";
 
 import { useOverlayLayer } from "@/components/overlays/overlay-context";
+import { PeriodPicker } from "@/components/report/period-picker";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Segmented } from "@/components/ui/segmented";
 import type { AgentFlow, FlowQuery, Observability, RunsQuery } from "@/lib/api/observability";
 import { formatCount } from "@/lib/format";
-import { rangeLabels } from "@/lib/ranges";
-import { rangeHref, type RangeKey } from "@/lib/routes";
+import { periodLabels } from "@/lib/ranges";
+import { rangeHref, type Period } from "@/lib/routes";
 
 import { loadFlow, loadRuns } from "../actions";
 import {
@@ -26,7 +27,6 @@ import {
   type Selection,
 } from "../_lib/graph";
 import { observabilityHref } from "../_lib/url";
-import { ObservabilityRange } from "./observability-range";
 import { PlaneInfo } from "./plane-info";
 import { PlaneMap } from "./plane-map";
 import { useLoaded } from "./use-loaded";
@@ -36,13 +36,13 @@ function firstSelection(graph: Graph, agent: string | undefined) {
   return agent && graph.node(agent) ? pickNode(graph, empty, "agent", agent) : empty;
 }
 
-function flowQueryOf(range: RangeKey, { user, agent, peer, app }: Picks): FlowQuery | null {
+function flowQueryOf(range: Period, { user, agent, peer, app }: Picks): FlowQuery | null {
   if (!agent) return null;
   if (user) return { range, agentId: agent, peerId: peer, userId: user };
   return app ? { range, agentId: agent, peerId: peer, appId: app } : null;
 }
 
-const runsQueryOf = (range: RangeKey, { user, agent, peer, app }: Picks): RunsQuery | null =>
+const runsQueryOf = (range: Period, { user, agent, peer, app }: Picks): RunsQuery | null =>
   user && agent ? { range, userId: user, agentId: agent, peerId: peer, appId: app } : null;
 
 export function ObservabilityView({
@@ -52,7 +52,7 @@ export function ObservabilityView({
   agent,
 }: {
   data: Observability;
-  range: RangeKey;
+  range: Period;
   now: number;
   /** DID of the agent to start with. */
   agent?: string;
@@ -132,7 +132,7 @@ export function ObservabilityView({
         </Button>
         <h1>Observability</h1>
         <div className="right">
-          <ObservabilityRange value={range} agent={picks.agent} />
+          <PeriodPicker period={range} />
         </div>
       </header>
       <div className="obs">
@@ -143,7 +143,7 @@ export function ObservabilityView({
               <p>
                 {formatCount(totals.users, "identity", "identities")} ·{" "}
                 {formatCount(totals.agents, "agent")} · {formatCount(totals.apps, "app")} ·{" "}
-                {formatCount(totals.calls, "app call")} {rangeLabels[range].current}
+                {formatCount(totals.calls, "app call")} {periodLabels(range).current}
               </p>
             </div>
             <div className="obs-tools">
@@ -220,7 +220,7 @@ export function ObservabilityView({
           now={now}
           note={
             agent && !graph.node(agent)
-              ? `The agent you opened did nothing ${rangeLabels[range].current}.`
+              ? `The agent you opened did nothing ${periodLabels(range).current}.`
               : undefined
           }
           onTab={(tab) => select({ ...selection, tab })}
@@ -232,7 +232,7 @@ export function ObservabilityView({
               <Link href={rangeHref("/incidents", range)}>
                 <b>{formatCount(totals.incidents, "incident")}</b>
               </Link>{" "}
-              {rangeLabels[range].current}, on any call
+              {periodLabels(range).current}, on any call
             </span>
           </p>
         )}

@@ -7,8 +7,7 @@ import { getIntentsSince } from "@/lib/api/intents";
 import { getNow } from "@/lib/api/now";
 import { getThreatsSince, groupThreats, severityCounts, type Threat } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
-import { timesOf } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import { isWithin, loadFrom, type Period, timesOfAny } from "@/lib/ranges";
 
 export type ErrorCode = {
   code: number;
@@ -94,18 +93,24 @@ export const toErrorCodes = (threats: readonly Threat[]): ErrorCode[] =>
   });
 
 /** Everything the Incidents page shows for a date range. */
-export async function getIncidentReport(range: RangeKey): Promise<ApiResult<IncidentReport>> {
+export async function getIncidentReport(period: Period): Promise<ApiResult<IncidentReport>> {
   const now = await getNow();
-  const { start, previousStart } = timesOf({ range }, now);
+  const since = loadFrom(period, now);
   const [threats, intents, graph] = await Promise.all([
-    getThreatsSince(previousStart),
-    getIntentsSince("all", start),
-    getActivityGraph(range),
+    getThreatsSince(since.previousStart),
+    getIntentsSince("all", since.start),
+    getActivityGraph(period),
   ]);
   if (!threats.ok) return threats;
   if (!intents.ok) return intents;
 
-  const current = threats.data.items.filter(({ time }) => time >= start);
+  const startOf = ({ startedAt }: { startedAt: string }) => Date.parse(startedAt);
+  const times = timesOfAny(period, now, [
+    ...threats.data.items.map(({ time }) => time),
+    ...intents.data.items.map(startOf),
+  ]);
+  const started = intents.data.items.filter((intent) => isWithin(times, startOf(intent)));
+  const current = threats.data.items.filter(({ time }) => isWithin(times, time));
   const byAgent = groupThreats(
     current.filter((threat) => agentsOf(threat).includes(threat.from)),
     ({ from }) => from.did,
@@ -115,9 +120,9 @@ export async function getIncidentReport(range: RangeKey): Promise<ApiResult<Inci
     receivedAt: now,
     data: {
       total: current.length,
-      previousTotal: threats.data.items.length - current.length,
-      intents: intents.data.items.length,
-      intentsWithIncident: intents.data.items.filter(({ threatDetected }) => threatDetected).length,
+      previousTotal: threats.data.items.filter(({ time }) => time < times.start).length,
+      intents: started.length,
+      intentsWithIncident: started.filter(({ threatDetected }) => threatDetected).length,
       bySeverity: severityCounts(current),
       agentsWithIncidents: byAgent.length,
       agentsThatRan: graph.ok ? graph.data.agents.length : null,

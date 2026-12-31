@@ -15,8 +15,15 @@ import { getToolRecords, type ToolRecord } from "@/lib/api/registry";
 import { checkCounts, getThreatsSince, groupThreats, type Threat } from "@/lib/api/threats";
 import type { ApiResult } from "@/lib/api/types";
 import { percentOf } from "@/lib/format";
-import { countPerSlot, type PeriodTimes, slotLabels, timesOf } from "@/lib/ranges";
-import type { RangeKey } from "@/lib/routes";
+import {
+  countPerSlot,
+  isWithin,
+  loadFrom,
+  type Period,
+  type PeriodTimes,
+  slotLabels,
+  timesOfAny,
+} from "@/lib/ranges";
 
 /** Incidents by the check that caught them. `other`: errors of the tool itself. */
 export type CountByCheck = Record<CheckKey | "other", number>;
@@ -148,7 +155,7 @@ export function toToolList({
 }: ToolSources): Omit<ToolList, "isWholeOrganization"> {
   const ids = new Set(records.map((record) => record.toolDID));
   const all = threats.filter((threat) => ids.has(threat.from.did) || ids.has(threat.to.did));
-  const now = all.filter((threat) => threat.time >= times.start);
+  const now = all.filter((threat) => isWithin(times, threat.time));
   const before = all.filter((threat) => threat.time < times.start);
   const names = new Map(graph.agents.map((agent) => [agent.agentDID, agent.agentName]));
   const used = intents.filter((intent) => intent.apps.some((app) => ids.has(app.did)));
@@ -217,26 +224,31 @@ export function toToolIntents(
     }));
 }
 
-const getSources = cache(async (range: RangeKey): Promise<ApiResult<ToolSources>> => {
+const getSources = cache(async (period: Period): Promise<ApiResult<ToolSources>> => {
   const now = await getNow();
-  const times = timesOf({ range }, now);
+  const since = loadFrom(period, now);
   const [records, graph, intents, threats] = await Promise.all([
     getToolRecords(),
-    getActivityGraph(range),
-    getIntentsSince("all", times.start),
-    getThreatsSince(times.previousStart),
+    getActivityGraph(period),
+    getIntentsSince("all", since.start),
+    getThreatsSince(since.previousStart),
   ]);
   if (!records.ok) return records;
   if (!graph.ok) return graph;
   if (!intents.ok) return intents;
   if (!threats.ok) return threats;
+  const startOf = ({ startedAt }: Intent) => Date.parse(startedAt);
+  const times = timesOfAny(period, now, [
+    ...threats.data.items.map(({ time }) => time),
+    ...intents.data.items.map(startOf),
+  ]);
   return {
     ok: true,
     receivedAt: now,
     data: {
       records: records.data.items,
       graph: graph.data,
-      intents: intents.data.items,
+      intents: intents.data.items.filter((intent) => isWithin(times, startOf(intent))),
       threats: threats.data.items,
       times,
     },
@@ -244,8 +256,8 @@ const getSources = cache(async (range: RangeKey): Promise<ApiResult<ToolSources>
 });
 
 /** Everything the Tools page shows for a date range. */
-export async function getTools(range: RangeKey): Promise<ApiResult<ToolList>> {
-  const [account, sources] = await Promise.all([getAccount(), getSources(range)]);
+export async function getTools(period: Period): Promise<ApiResult<ToolList>> {
+  const [account, sources] = await Promise.all([getAccount(), getSources(period)]);
   if (!account.ok) return account;
   if (!sources.ok) return sources;
   return {
@@ -278,12 +290,12 @@ async function getAgentScores(toolDID: string): Promise<AgentScores[]> {
 }
 
 /** Everything one tool's page shows for a date range. `not_found` when there is no tool with that DID. */
-export async function getTool(id: string, range: RangeKey): Promise<ApiResult<ToolDetail>> {
+export async function getTool(id: string, period: Period): Promise<ApiResult<ToolDetail>> {
   // Not awaited: they come from the CBAC service, which can be slow or down.
   const scores = getAgentScores(id);
   const [list, sources, info] = await Promise.all([
-    getTools(range),
-    getSources(range),
+    getTools(period),
+    getSources(period),
     apiGet("/tool-info", { toolDID: id }, infoSchema),
   ]);
   if (!list.ok) return list;
@@ -296,7 +308,7 @@ export async function getTool(id: string, range: RangeKey): Promise<ApiResult<To
   if (!tool) return { ok: false, error: "not_found" };
 
   const { intents, threats, times } = sources.data;
-  const own = threats.filter((threat) => involvesTool(threat, id) && threat.time >= times.start);
+  const own = threats.filter((threat) => involvesTool(threat, id) && isWithin(times, threat.time));
   const { lastInteractedAt } = info.data;
 
   return {
