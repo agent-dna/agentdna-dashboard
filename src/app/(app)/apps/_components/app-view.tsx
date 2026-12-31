@@ -235,7 +235,7 @@ export function AppView({
   return (
     <section className="apx-side" aria-label="Credentials">
       <div className="apx-hd">
-        <AppTile name={name} />
+        <AppTile name={name} host={host} />
         <div className="ct">
           <h2>{name}</h2>
           <p>

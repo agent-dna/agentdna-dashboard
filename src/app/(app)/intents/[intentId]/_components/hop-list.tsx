@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { AppLogo, appLogoSrc } from "@/components/ui/app-logo";
 import { AssetIcon } from "@/components/ui/asset-icon";
 import { Icon } from "@/components/ui/icon";
 import type { IntentFlow } from "@/lib/intent-page/flow";
@@ -73,7 +74,11 @@ function Resources({ flow }: { flow: IntentFlow }) {
       {flow.resources.map((resource) => (
         <div key={resource.name} className="rr">
           <span className="ic">
-            <AssetIcon name={resource.icon} size={14} />
+            {appLogoSrc(resource.name) || appLogoSrc(resource.host) ? (
+              <AppLogo name={resource.name} host={resource.host} size={16} />
+            ) : (
+              <AssetIcon name={resource.icon} size={14} />
+            )}
           </span>
           <span className="i-nm">
             <b title={resource.name}>{resource.name}</b>

@@ -404,6 +404,7 @@ export function toIntentPage(info: IntentInfo, geometry = pillGeometry) {
     resources: info.resources.map((resource) => ({
       icon: nodes[`host:${resource.resourceID}`]?.icon ?? "globe14",
       name: resource.name || resource.resourceID,
+      host: resource.resourceID,
       detail: `${resource.urls.length} ${resource.urls.length === 1 ? "URL" : "URLs"} called`,
       trust: resource.trustStatus,
     })),

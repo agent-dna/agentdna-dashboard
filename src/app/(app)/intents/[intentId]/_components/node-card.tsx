@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 
-import { AppLogo } from "@/components/ui/app-logo";
+import { AppLogo, appLogoSrc } from "@/components/ui/app-logo";
 import { AssetIcon } from "@/components/ui/asset-icon";
 import type { CardChip, CardIcon as CardIconName, CardState, Dot } from "@/lib/intent-page/card";
 import type { FlowHop, FlowNode } from "@/lib/intent-page/flow";
@@ -99,8 +99,8 @@ export function NodeCard({
       <div className={cn("nc-in", banner?.tone === "red" && "red")}>
         <div className="nc-h">
           <span className="ic">
-            {node.logo ? (
-              <AppLogo name={node.logo} size={16} />
+            {(node.kind === "app" || node.kind === "gateway") && appLogoSrc(node.name) ? (
+              <AppLogo name={node.name} size={16} />
             ) : (
               <AssetIcon name={node.icon} size={14} />
             )}

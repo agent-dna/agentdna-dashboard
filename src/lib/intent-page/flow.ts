@@ -98,8 +98,6 @@ export type FlowNode = {
   x: number;
   y: number;
   icon: AssetIconName;
-  /** App whose logo replaces the icon. */
-  logo?: string;
   name: string;
   subtitle: string;
   /** The subtitle is a host. */
@@ -134,7 +132,13 @@ export type IntentFlow = {
   warnings: { count: number; hop: number } | null;
   agents: readonly string[];
   apps: readonly string[];
-  resources: readonly { icon: AssetIconName; name: string; detail: string; trust: string }[];
+  resources: readonly {
+    icon: AssetIconName;
+    name: string;
+    host: string;
+    detail: string;
+    trust: string;
+  }[];
   /** The person's sign-in. Missing: unknown. */
   signIn?: { isVerified: boolean };
   nodes: Readonly<Record<string, FlowNode>>;

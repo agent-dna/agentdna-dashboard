@@ -144,7 +144,7 @@ export function AppList({ apps }: { apps: readonly AppListItem[] }) {
               tabIndex={app.id === tabStop ? 0 : -1}
               onKeyDown={(event) => onRowKey(event, index)}
             >
-              <AppTile name={app.name} />
+              <AppTile name={app.name} host={app.host} />
               <span className="ct">
                 <b>{app.name}</b>
                 <em>{app.host}</em>
