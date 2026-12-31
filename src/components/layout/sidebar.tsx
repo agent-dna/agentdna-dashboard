@@ -12,7 +12,9 @@ type SidebarPage = {
 
 /** A link to a page, or a component of its own, e.g. one that opens a menu. */
 export type SidebarItem = { label: string } & (
-  (SidebarPage & { render?: never }) | { render: ReactNode }
+  | (SidebarPage & { render?: never })
+  /** `isOptional`: may turn out empty, so it takes no space while its data loads. */
+  | { render: ReactNode; isOptional?: boolean }
 );
 
 export type SidebarSection = {
@@ -49,8 +51,9 @@ export function Sidebar({ workspace, account, sections }: SidebarProps) {
 
 function SidebarEntry({ item }: { item: SidebarItem }) {
   if ("render" in item && item.render) {
-    // Keeps its row while its data loads.
-    return <Suspense fallback={<div className="nav">{item.label}</div>}>{item.render}</Suspense>;
+    // Keeps its row while its data loads, unless the row may not come.
+    const fallback = item.isOptional ? null : <div className="nav">{item.label}</div>;
+    return <Suspense fallback={fallback}>{item.render}</Suspense>;
   }
   if (!("href" in item)) return null;
   return (

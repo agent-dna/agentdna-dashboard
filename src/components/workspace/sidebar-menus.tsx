@@ -1,11 +1,13 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 import { MenuButton, MenuCheck } from "@/components/overlays/menu";
 import { useOverlays } from "@/components/overlays/overlay-context";
 import { Icon } from "@/components/ui/icon";
 import type { Workspace } from "@/lib/api/workspace";
+import { userHref } from "@/lib/routes";
 
 import { signOut } from "./actions";
 import { usePalette } from "./command-palette";
@@ -87,6 +89,7 @@ function useHomeView() {
 }
 
 export function AccountMenu({ user }: { user: Workspace["user"] }) {
+  const router = useRouter();
   const { toast } = useOverlays();
   const [view, setView] = useHomeView();
   const [isSigningOut, startTransition] = useTransition();
@@ -127,7 +130,14 @@ export function AccountMenu({ user }: { user: Workspace["user"] }) {
               </button>
             ))}
             <hr />
-            <button type="button" className="mi" onClick={notYet("Profile")}>
+            <button
+              type="button"
+              className="mi"
+              onClick={() => {
+                close();
+                router.push(userHref(user.id));
+              }}
+            >
               Profile
             </button>
             <button type="button" className="mi" onClick={notYet("Keyboard shortcuts")}>

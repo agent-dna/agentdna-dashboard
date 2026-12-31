@@ -1,5 +1,5 @@
 import type { SidebarSection } from "@/components/layout/sidebar";
-import { ApprovalsCount } from "@/components/workspace/workspace-slots";
+import { ApprovalsCount, UsersLink } from "@/components/workspace/workspace-slots";
 import { SearchButton } from "@/components/workspace/sidebar-menus";
 import { agentsHref, homeHref, intentsHref } from "@/lib/routes";
 
@@ -19,7 +19,7 @@ export const navigation: readonly SidebarSection[] = [
       { label: "Observability", icon: "activity", href: "/observability" },
       { label: "Apps", icon: "app", href: "/apps" },
       { label: "Approvals", icon: "approve", href: "/approvals", count: <ApprovalsCount /> },
-      { label: "Users", icon: "users", href: "/users" },
+      { label: "Users", render: <UsersLink />, isOptional: true },
     ],
   },
   {

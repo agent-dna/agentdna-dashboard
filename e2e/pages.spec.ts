@@ -132,6 +132,35 @@ test("a member can't decide on requests", async ({ context, page }) => {
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
 });
 
+test("Profile opens the admin's own page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Alex Admin/ }).click();
+  await page.getByRole("button", { name: "Profile" }).click();
+  await expect(page).toHaveURL("/users/admin%40example.com");
+  await expect(page.getByRole("heading", { level: 1, name: "Alex Admin" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Users" })).toHaveCount(2);
+});
+
+test("a member has a profile but no Users page", async ({ context, page }) => {
+  await context.clearCookies();
+  await signIn(context, "member");
+  await page.goto("/");
+  await page.getByRole("button", { name: /Maya Singh/ }).click();
+  await page.getByRole("button", { name: "Profile" }).click();
+  await expect(page).toHaveURL("/users/maya%40example.com");
+  await expect(page.getByRole("heading", { level: 1, name: "Maya Singh" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Users" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Next user" })).toHaveCount(0);
+
+  await page.goto("/users?range=7d");
+  await expect(page).toHaveURL("/users/maya%40example.com?range=7d");
+
+  await page.getByRole("button", { name: "Search" }).click();
+  const search = page.getByRole("textbox", { name: "Search" });
+  await search.fill("Dana Kim");
+  await expect(page.getByText(/^No results for/)).toBeVisible();
+});
+
 for (const path of ["/incidents", "/agents", "/tools", "/users", "/observability"])
   test(`${path} takes all time and two dates`, async ({ page }) => {
     await page.goto(path);

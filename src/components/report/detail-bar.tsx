@@ -18,14 +18,23 @@ export type DetailBarProps = {
   title: string;
   /** What it is, e.g. "tool". */
   noun: string;
-  position: { index: number; total: number };
-  previous: Route | null;
-  next: Route | null;
+  /** Its place in the list. Leave out, with `previous` and `next`, when there is no list to step through. */
+  position?: { index: number; total: number };
+  previous?: Route | null;
+  next?: Route | null;
   range: Period;
 };
 
 /** Bar at the top of a detail page: the way back, previous and next, and the date range. */
-export function DetailBar({ list, title, noun, position, previous, next, range }: DetailBarProps) {
+export function DetailBar({
+  list,
+  title,
+  noun,
+  position,
+  previous = null,
+  next = null,
+  range,
+}: DetailBarProps) {
   const router = useRouter();
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -48,11 +57,15 @@ export function DetailBar({ list, title, noun, position, previous, next, range }
       <Icon name="chevR" className="sep" />
       <h1 className="t">{title}</h1>
       <div className="right">
-        <span className="faint num">
-          {position.index + 1} / {formatNumber(position.total)}
-        </span>
-        <StepLink icon="chevL" label={`Previous ${noun}`} href={previous} />
-        <StepLink icon="chevR" label={`Next ${noun}`} href={next} />
+        {position ? (
+          <>
+            <span className="faint num">
+              {position.index + 1} / {formatNumber(position.total)}
+            </span>
+            <StepLink icon="chevL" label={`Previous ${noun}`} href={previous} />
+            <StepLink icon="chevR" label={`Next ${noun}`} href={next} />
+          </>
+        ) : null}
         <PeriodPicker period={range} />
       </div>
     </header>

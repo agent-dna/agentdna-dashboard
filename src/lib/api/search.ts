@@ -3,6 +3,7 @@ import "server-only";
 import type { Route } from "next";
 import { z } from "zod";
 
+import { getAccount } from "@/lib/api/account";
 import { apiGet } from "@/lib/api/client";
 import { getIntentList } from "@/lib/api/intents";
 import { listOf } from "@/lib/api/pages";
@@ -50,13 +51,18 @@ export async function search(query: string): Promise<ApiResult<SearchResult[]>> 
     };
   }
 
-  const [hits, people] = await Promise.all([
+  const [hits, people, account] = await Promise.all([
     apiGet("/search", { q: text }, searchSchema),
     getPeople(),
+    getAccount(),
   ]);
   if (!hits.ok) return hits;
   const { agents, apps, intents } = hits.data;
-  const users = people.ok ? people.data : [];
+  // Only admins may open somebody else's page.
+  const users =
+    people.ok && account.ok
+      ? people.data.filter(({ email }) => account.data.is_admin || email === account.data.email)
+      : [];
 
   const results: SearchResult[] = [
     ...intents.map(({ intentID, status }) => ({

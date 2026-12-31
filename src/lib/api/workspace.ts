@@ -2,13 +2,19 @@ import "server-only";
 
 import { cache } from "react";
 
-import { getAccount } from "@/lib/api/account";
+import { getAccount, ownId } from "@/lib/api/account";
 import { getRequests } from "@/lib/api/approvals";
 import type { ApiResult } from "@/lib/api/types";
 import { initialsOf } from "@/lib/format";
 
 export type Workspace = {
-  user: { name: string; role: string; initials: string };
+  user: {
+    /** What their own page is found by. */
+    id: string;
+    name: string;
+    role: string;
+    initials: string;
+  };
   /** Requests waiting for a decision: the number next to Approvals. */
   pendingApprovals: number;
 };
@@ -25,7 +31,12 @@ export const getWorkspace = cache(async (): Promise<ApiResult<Workspace>> => {
   return {
     ...account,
     data: {
-      user: { name, role: is_admin ? "Admin" : email, initials: initialsOf(name) },
+      user: {
+        id: ownId(account.data),
+        name,
+        role: is_admin ? "Admin" : email,
+        initials: initialsOf(name),
+      },
       // Not worth an error in the sidebar: the Approvals page shows it.
       pendingApprovals: requests.ok
         ? requests.data.filter(({ status }) => status === "pending").length
