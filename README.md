@@ -204,8 +204,11 @@ Always import `env` from `@/env` instead of reading `process.env`.
 
 ```bash
 docker build -t agentdna-fe --build-arg NEXT_PUBLIC_APP_URL=https://app.example.com .
-docker run -p 3000:3000 agentdna-fe
+docker run -p 3000:3000 -e AGENTDNA_API_URL=https://api.example.com/dashboard/v1 agentdna-fe
 ```
+
+`AGENTDNA_API_URL` is required: without it, a production server answers everything, `/api/health` included, with
+an error. It must be `https`, except on `localhost`.
 
 Multi-stage build on `node:22-alpine`. The image runs the standalone server as a non-root user and has a `HEALTHCHECK` on `/api/health`.
 Pass `NEXT_PUBLIC_*` values as build args. Pass server secrets as runtime env vars (`-e` / your orchestrator). Never bake them into the image.
@@ -222,11 +225,12 @@ It needs two settings in GitHub (Settings → Secrets and variables → Actions)
 - Secret `DEV_VM_SSH_KEY`: private key that can sign in to the VM as `root`.
 - Variable `DEV_VM_HOST_KEY`: the VM's public host key, `ssh-ed25519 AAAA…`.
 
-Server env vars stay on the VM, in PM2 or in `.env` files next to the running build; deploys keep them.
+Server env vars stay on the VM, in PM2 or in `.env` files next to the running build; deploys keep them. Without an
+`AGENTDNA_API_URL` there, the deploy adds the dev API's.
 
 ### Vercel
 
-Works out of the box. Set the environment variables in the project settings.
+Works out of the box. Set the environment variables in the project settings, `AGENTDNA_API_URL` included.
 
 ## Security
 

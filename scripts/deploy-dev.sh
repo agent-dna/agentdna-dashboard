@@ -9,6 +9,7 @@ archive=$1
 next_dir=${NEXT_DIR:-/root/agentdna-v2/dev/agentdna-dashboard/.next}
 process=${PM2_PROCESS:-agentdna-dashboard-v2}
 url=${APP_URL:-http://127.0.0.1:3744}
+api_url=https://dashboard-dev.agentdna.io/api/dashboard/v1
 
 live=$next_dir/standalone
 incoming=$next_dir/standalone.incoming
@@ -44,6 +45,11 @@ tar -xzf "$archive" -C "$incoming"
 for file in "$live"/.env*; do
   if [ -f "$file" ]; then cp -p "$file" "$incoming/"; fi
 done
+
+# The app doesn't work without an API address. One set in PM2 wins over this file.
+if ! grep -qsE '^(export )?AGENTDNA_API_URL=.' "$incoming"/.env*; then
+  printf '\nAGENTDNA_API_URL=%s\n' "$api_url" >> "$incoming/.env"
+fi
 
 rm -rf "$previous"
 mv "$live" "$previous"

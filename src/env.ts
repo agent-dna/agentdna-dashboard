@@ -12,7 +12,10 @@ import { z } from "zod";
 export const env = createEnv({
   server: {
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-    /** Dashboard API base URL, without a trailing slash. */
+    /**
+     * Dashboard API base URL, without a trailing slash. The default is for development and builds: a production
+     * server refuses to work without its own (`src/instrumentation.ts`).
+     */
     AGENTDNA_API_URL: z.url().default("https://dashboard-dev.agentdna.io/api/dashboard/v1"),
   },
   client: {
