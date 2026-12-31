@@ -132,8 +132,11 @@ export type UserDetail = {
   apps: { id: string; name: string; intents: number; agents: number }[];
   /** Since the beginning, not per range. */
   credentials: UserCredential[];
-  /** They started it, or an agent they deployed took part. Newest first. */
-  intents: UserIntent[];
+  /**
+   * They started it, or an agent they deployed took part. Newest first. Not awaited: it takes requests for
+   * every agent they deployed.
+   */
+  intents: Promise<UserIntent[]>;
   /** Of the intents they started, newest first. */
   incidents: UserIncident[];
 };
@@ -228,7 +231,7 @@ const getSources = cache(async (period: Period): Promise<ApiResult<UserSources>>
     getActiveUsers(period),
     getActiveUsers(ALL_TIME),
     getIntentsSince("all", previousStart),
-    getThreatsSince(previousStart),
+    getThreatsSince(previousStart, previousStart),
   ]);
   if (!account.ok) return account;
   if (!people.ok) return people;
@@ -359,12 +362,6 @@ export async function getUser(id: string, period: Period): Promise<ApiResult<Use
   const user = ranked[index];
   if (!user) return { ok: false, error: "not_found" };
 
-  const { start } = loadFrom(period, sources.now);
-  const agentIntents = await Promise.all(
-    sources.agents
-      .filter(({ deployer }) => user.dids.includes(deployer))
-      .map(({ agentID }) => getAgentIntentsSince(agentID, start)),
-  );
   const pathsOfUser = paths.data.filter((path) => user.dids.includes(path.user.did));
   const throughAgents = (app: string) =>
     new Set(pathsOfUser.filter((path) => path.app?.did === app).map((path) => path.agent.did)).size;
@@ -372,12 +369,8 @@ export async function getUser(id: string, period: Period): Promise<ApiResult<Use
   return {
     ...loaded,
     data: {
-      ...toUserActivity(
-        user,
-        sources,
-        // Without one of them the page still has the intents they started.
-        agentIntents.flatMap((result) => (result.ok ? result.data.items : [])),
-      ),
+      ...toUserActivity(user, sources),
+      intents: getUserIntents(user, sources, loadFrom(period, sources.now).start),
       user,
       isAllowed: typeof info.data.user.status === "boolean" ? info.data.user.status : null,
       canManage: sources.viewer.isAdmin,
@@ -391,6 +384,18 @@ export async function getUser(id: string, period: Period): Promise<ApiResult<Use
       credentials: toCredentials(info.data, sources.now),
     },
   };
+}
+
+const deployedBy = (user: User, agents: readonly AgentRecord[]) =>
+  agents.filter(({ deployer }) => user.dids.includes(deployer));
+
+async function getUserIntents(user: User, sources: UserSources, since: number) {
+  const results = await Promise.all(
+    deployedBy(user, sources.agents).map(({ agentID }) => getAgentIntentsSince(agentID, since)),
+  );
+  // Without one of them the page still has the intents they started.
+  const agentIntents = results.flatMap((result) => (result.ok ? result.data.items : []));
+  return toUserIntents(user, sources, agentIntents);
 }
 
 const intentsInRange = (user: User, { intents, times }: UserSources) =>
@@ -409,19 +414,36 @@ function appsOf(user: User, sources: UserSources) {
   return [...apps.values()].sort((a, b) => b.intents - a.intents);
 }
 
-/** What the user did in the range, and what went wrong. */
-export function toUserActivity(
+/** The intents they started in the range, and `agentIntents`: those that agents they deployed took part in. */
+export function toUserIntents(
   user: User,
   sources: UserSources,
-  /** Those that agents they deployed took part in. */
-  agentIntents: readonly Intent[] = [],
-) {
-  const { agents, threats, times, now, people } = sources;
+  agentIntents: readonly Intent[],
+): UserIntent[] {
+  const { times, now } = sources;
   const involved = new Map(
     [...intentsInRange(user, sources), ...agentIntents]
       .filter((intent) => isWithin(times, Date.parse(intent.startedAt)))
       .map((intent) => [intent.intentID, intent]),
   );
+  return [...involved.values()]
+    .map((intent) => ({
+      id: intent.intentID,
+      prompt: intent.titleFull || "No prompt recorded",
+      startedBy: startedBy(user, intent)
+        ? user.name
+        : intent.initiatorName || shortenId(intent.initiatorDID),
+      apps: intent.apps.map((app) => app.name || app.did),
+      interactions: intent.interactionsCount,
+      incidents: intent.threatCount,
+      minutesAgo: minutesSince(intent.startedAt, now),
+    }))
+    .sort((a, b) => a.minutesAgo - b.minutesAgo);
+}
+
+/** What the user did in the range, and what went wrong. */
+export function toUserActivity(user: User, sources: UserSources) {
+  const { agents, threats, times, now, people } = sources;
   const current = threats.filter(
     (threat) => isWithin(times, threat.time) && startedBy(user, threat.intent),
   );
@@ -454,7 +476,7 @@ export function toUserActivity(
 
   const byAgent = new Map(groupThreats(current, (threat) => agentOf(threat).did));
   const calls = new Map(user.agents.map((agent) => [agent.id, agent.calls]));
-  const deployed = agents.filter((agent) => user.dids.includes(agent.deployer));
+  const deployed = deployedBy(user, agents);
   const agentIds = new Set([
     ...calls.keys(),
     ...byAgent.keys(),
@@ -483,19 +505,6 @@ export function toUserActivity(
         };
       })
       .sort((a, b) => b.calls - a.calls || b.incidents - a.incidents),
-    intents: [...involved.values()]
-      .map((intent): UserIntent => ({
-        id: intent.intentID,
-        prompt: intent.titleFull || "No prompt recorded",
-        startedBy: startedBy(user, intent)
-          ? user.name
-          : intent.initiatorName || shortenId(intent.initiatorDID),
-        apps: intent.apps.map((app) => app.name || app.did),
-        interactions: intent.interactionsCount,
-        incidents: intent.threatCount,
-        minutesAgo: minutesSince(intent.startedAt, now),
-      }))
-      .sort((a, b) => a.minutesAgo - b.minutesAgo),
     incidents,
   };
 }

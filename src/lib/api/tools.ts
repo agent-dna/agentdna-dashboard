@@ -231,7 +231,7 @@ const getSources = cache(async (period: Period): Promise<ApiResult<ToolSources>>
     getToolRecords(),
     getActivityGraph(period),
     getIntentsSince("all", since.start),
-    getThreatsSince(since.previousStart),
+    getThreatsSince(since.previousStart, since.start),
   ]);
   if (!records.ok) return records;
   if (!graph.ok) return graph;

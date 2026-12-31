@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 export type TabsProps<T extends string> = {
   /** Accessible name for the tab list. */
@@ -8,7 +8,8 @@ export type TabsProps<T extends string> = {
   tabs: readonly {
     value: T;
     label: string;
-    count?: number;
+    /** A number, or an element that shows it once it is known. */
+    count?: ReactNode;
     disabled?: boolean;
     /** Shown on hover, e.g. why the tab is disabled. */
     title?: string;
@@ -59,7 +60,11 @@ export function Tabs<T extends string>({
           onClick={() => onValueChange(tab.value)}
         >
           {tab.label}
-          {tab.count === undefined ? null : <span>{tab.count.toLocaleString("en-US")}</span>}
+          {tab.count === undefined ? null : (
+            <span>
+              {typeof tab.count === "number" ? tab.count.toLocaleString("en-US") : tab.count}
+            </span>
+          )}
         </button>
       ))}
     </div>

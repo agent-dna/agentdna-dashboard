@@ -148,6 +148,28 @@ describe("reports counted from the API's lists", () => {
     expect(pages).toHaveLength(1);
   });
 
+  it("takes the intents of incidents from the list of all intents when the page loads that", async () => {
+    const { getIncidentReport } = await import("./incidents");
+    const result = await getIncidentReport({ range: "all" });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data).toMatchObject({ total: 4, intents: 4, intentsWithIncident: 2 });
+    expect(result.data.latest[0]).toMatchObject({ prompt: "Prompt i1", startedBy: "Maya" });
+    const lists = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes("/intent-list"));
+    expect(lists).not.toHaveLength(0);
+    expect(lists.some((url) => url.includes("filter="))).toBe(false);
+  });
+
+  it("asks for the intents of incidents when the page loads fewer intents than that", async () => {
+    const { getThreatsSince } = await import("./threats");
+    const result = await getThreatsSince(NOW - 48 * 3_600_000, NOW - 24 * 3_600_000);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.items.find(({ intentId }) => intentId === "i3")?.intent).toBeDefined();
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls.some((url) => url.includes("filter=threats"))).toBe(true);
+  });
+
   it("puts the incidents of Home in the right hour", async () => {
     const { getHomeReport } = await import("./home");
     const result = await getHomeReport({ range: "24h" });

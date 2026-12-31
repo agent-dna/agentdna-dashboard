@@ -8,7 +8,8 @@ import type { UserSources } from "./users";
 
 vi.mock("server-only", () => ({}));
 
-const { toCredentials, toUserActivity, toUserList, withPerson } = await import("./users");
+const { toCredentials, toUserActivity, toUserIntents, toUserList, withPerson } =
+  await import("./users");
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 20, 12);
@@ -140,7 +141,7 @@ it("collects a user's activity", () => {
       { agent: { id: "did:bot" }, app: "Mail" },
     ],
   });
-  expect(activity.intents.map(({ id }) => id)).toEqual(["a", "b"]);
+  expect(toUserIntents(dana, sources, []).map(({ id }) => id)).toEqual(["a", "b"]);
   // One slot per day. Both incidents were yesterday.
   expect(activity.trend).toHaveLength(7);
   expect(activity.trend.map(({ bySeverity: { C, H, M, L } }) => [C, H, M, L].join(""))).toEqual([
@@ -184,14 +185,12 @@ it("shows intents of agents the user deployed, with who started them", () => {
   const [dana] = toUserList(sources).users;
   if (!dana) throw new Error("no user");
   const used = { ...job, initiatorName: "Eve" };
-  const activity = toUserActivity(dana, sources, [used, a, old]);
-  expect(activity.intents.map(({ id, startedBy }) => `${id} ${startedBy}`).toSorted()).toEqual([
+  const shown = toUserIntents(dana, sources, [used, a, old]);
+  expect(shown.map(({ id, startedBy }) => `${id} ${startedBy}`).toSorted()).toEqual([
     "a Dana",
     "b Dana",
     "job Eve",
   ]);
-  // Their own incidents stay their own.
-  expect(activity.incidents).toHaveLength(2);
 });
 
 it("adds DIDs the list leaves out, and people it doesn't have", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { type ReactNode, Suspense, use, useState } from "react";
 
 import { useOverlays } from "@/components/overlays/overlay-context";
 import { useSave } from "@/components/overlays/use-save";
@@ -14,8 +14,9 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { setUserActive } from "@/lib/api/actions";
 import type { Combos } from "@/lib/api/combos";
 import type { ApiResult } from "@/lib/api/types";
-import type { UserDetail } from "@/lib/api/users";
+import type { UserDetail, UserIntent } from "@/lib/api/users";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
+import { periodId } from "@/lib/ranges";
 import type { Period } from "@/lib/routes";
 
 import { formatDay, shareText, TOP_APPS } from "../_lib";
@@ -52,8 +53,15 @@ export function UserView({
   const [tab, setTab] = useState<TabKey>("intents");
   const { user } = detail;
 
-  const counts: Record<TabKey, number> = {
-    intents: detail.intents.length,
+  // Without a new key, picking another period would wait for its intents before anything changes.
+  const intentsKey = periodId(range);
+
+  const counts: Record<TabKey, ReactNode> = {
+    intents: (
+      <Suspense key={intentsKey} fallback="…">
+        <IntentCount intents={detail.intents} />
+      </Suspense>
+    ),
     incidents: detail.incidents.length,
     agents: detail.agents.length,
     credentials: detail.credentials.length,
@@ -86,7 +94,16 @@ export function UserView({
         />
         <div id={TAB_PANEL} role="tabpanel" aria-label={tabLabels[tab]}>
           {tab === "intents" ? (
-            <UserIntentsTable intents={detail.intents} />
+            <Suspense
+              key={intentsKey}
+              fallback={
+                <p className="usr-none p-6 text-center" role="status">
+                  Loading intents…
+                </p>
+              }
+            >
+              <LoadedIntents intents={detail.intents} />
+            </Suspense>
           ) : tab === "incidents" ? (
             <UserIncidentsTable incidents={detail.incidents} />
           ) : tab === "agents" ? (
@@ -101,6 +118,11 @@ export function UserView({
     </>
   );
 }
+
+type IntentsProps = { intents: Promise<UserIntent[]> };
+
+const IntentCount = ({ intents }: IntentsProps) => formatNumber(use(intents).length);
+const LoadedIntents = ({ intents }: IntentsProps) => <UserIntentsTable intents={use(intents)} />;
 
 const access = {
   allowed: { value: "Allowed", detail: "Can use agents" },

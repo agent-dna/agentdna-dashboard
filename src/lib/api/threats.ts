@@ -47,44 +47,59 @@ export type Threat = {
 export type Threats = { items: Threat[]; isComplete: boolean };
 
 /**
+ * The intents with an incident since `since`. When the page loads every intent anyway, from `allSince` on, and
+ * that goes back far enough, they come from that list instead of from requests of their own.
+ */
+async function getThreatIntents(since: number, allSince: number | undefined) {
+  if (allSince === undefined || allSince > since) return getIntentsSince("threats", since);
+  const all = await getIntentsSince("all", allSince);
+  // A list that is too long to load entirely can miss some that the shorter one has.
+  return all.ok && !all.data.isComplete ? getIntentsSince("threats", since) : all;
+}
+
+/**
  * Every incident since `since` (epoch ms), newest first, with its intent. Pages count these themselves,
  * because the API has no counts per date range.
+ *
+ * `allIntentsSince`: what the page itself passes to `getIntentsSince("all", …)`, if it does.
  */
-export const getThreatsSince = cache(async (since: number): Promise<ApiResult<Threats>> => {
-  const [threats, codes, intents] = await Promise.all([
-    getAllPages("/threats-list", "threatsList", threatSchema, {
-      idOf: ({ interactionID }) => interactionID,
-      isOld: ({ time }) => Date.parse(time) < since,
-    }),
-    apiGet("/top-threats", {}, listOf(codeSchema)),
-    getIntentsSince("threats", since),
-  ]);
-  if (!threats.ok) return threats;
-  if (!codes.ok) return codes;
-  if (!intents.ok) return intents;
+export const getThreatsSince = cache(
+  async (since: number, allIntentsSince?: number): Promise<ApiResult<Threats>> => {
+    const [threats, codes, intents] = await Promise.all([
+      getAllPages("/threats-list", "threatsList", threatSchema, {
+        idOf: ({ interactionID }) => interactionID,
+        isOld: ({ time }) => Date.parse(time) < since,
+      }),
+      apiGet("/top-threats", {}, listOf(codeSchema)),
+      getThreatIntents(since, allIntentsSince),
+    ]);
+    if (!threats.ok) return threats;
+    if (!codes.ok) return codes;
+    if (!intents.ok) return intents;
 
-  const severities = new Map(codes.data.map((code) => [Number(code.threat_code), code.severity]));
-  const intentById = new Map(intents.data.items.map((intent) => [intent.intentID, intent]));
-  return {
-    ...threats,
-    data: {
-      isComplete: threats.data.isComplete,
-      items: threats.data.items.map((threat) => ({
-        id: threat.interactionID,
-        intentId: threat.intentID,
-        intent: intentById.get(threat.intentID),
-        code: threat.threatCode,
-        title: threat.threatTitle,
-        severity: riskOfSeverity(severities.get(threat.threatCode) ?? ""),
-        check: checkOfCode(threat.threatCode),
-        from: { did: threat.from, name: threat.fromName || threat.from },
-        to: { did: threat.to, name: threat.toName || threat.to },
-        time: Date.parse(threat.time),
-        message: threat.message,
-      })),
-    },
-  };
-});
+    const severities = new Map(codes.data.map((code) => [Number(code.threat_code), code.severity]));
+    const intentById = new Map(intents.data.items.map((intent) => [intent.intentID, intent]));
+    return {
+      ...threats,
+      data: {
+        isComplete: threats.data.isComplete,
+        items: threats.data.items.map((threat) => ({
+          id: threat.interactionID,
+          intentId: threat.intentID,
+          intent: intentById.get(threat.intentID),
+          code: threat.threatCode,
+          title: threat.threatTitle,
+          severity: riskOfSeverity(severities.get(threat.threatCode) ?? ""),
+          check: checkOfCode(threat.threatCode),
+          from: { did: threat.from, name: threat.fromName || threat.from },
+          to: { did: threat.to, name: threat.toName || threat.to },
+          time: Date.parse(threat.time),
+          message: threat.message,
+        })),
+      },
+    };
+  },
+);
 
 export function severityCounts(threats: readonly Threat[]) {
   const counts = { C: 0, H: 0, M: 0, L: 0 };

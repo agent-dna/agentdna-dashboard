@@ -97,7 +97,7 @@ export async function getIncidentReport(period: Period): Promise<ApiResult<Incid
   const now = await getNow();
   const since = loadFrom(period, now);
   const [threats, intents, graph] = await Promise.all([
-    getThreatsSince(since.previousStart),
+    getThreatsSince(since.previousStart, since.start),
     getIntentsSince("all", since.start),
     getActivityGraph(period),
   ]);
