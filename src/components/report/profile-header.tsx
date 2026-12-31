@@ -12,22 +12,17 @@ export type ProfileHeaderProps = {
   subtitle?: ReactNode;
   /** Buttons on the right. */
   actions?: ReactNode;
-  /** Tints the card. */
-  tone?: "pending" | "approved" | "rejected";
-  summary: string;
   /** `<ProfileFact>`s. */
   children: ReactNode;
 };
 
-/** Top of a detail page: who or what it is, a one-line summary, and a row of facts. */
+/** Top of a detail page: who or what it is, and a row of facts. */
 export function ProfileHeader({
   tile,
   name,
   badges,
   subtitle,
   actions,
-  tone,
-  summary,
   children,
 }: ProfileHeaderProps) {
   const isLetter = "letter" in tile;
@@ -46,12 +41,7 @@ export function ProfileHeader({
         </div>
         {actions ? <div className="acts">{actions}</div> : null}
       </div>
-      <div className={cn("prf-card", tone)}>
-        <p title={summary}>
-          <Icon name="lines" />
-          <b>Summary</b>
-          <span>{summary}</span>
-        </p>
+      <div className="prf-card">
         <dl>{children}</dl>
       </div>
     </section>

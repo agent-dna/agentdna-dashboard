@@ -15,7 +15,7 @@ import { decideRequest, editRequest } from "@/lib/api/actions";
 import { formatCount } from "@/lib/format";
 import { agentHref, approvalHref } from "@/lib/routes";
 
-import { countRestrictions, descriptionOf, mentions } from "../_lib/policy";
+import { countRestrictions, mentions } from "../_lib/policy";
 import { type Draft, useApprovalChanges } from "./approval-changes";
 import {
   type CursorStart,
@@ -246,7 +246,7 @@ export function RequestView({ detail, now }: { detail: ApprovalDetail; now: numb
   );
 }
 
-/** `ProfileHeader`'s markup, with a name that can be edited and the policy icon on the summary. */
+/** `ProfileHeader`'s markup, with a name that can be edited. */
 function RequestHeader({
   request,
   draft,
@@ -263,7 +263,6 @@ function RequestHeader({
   onShowRestrictions: () => void;
 }) {
   const text = request.policy;
-  const summary = descriptionOf(text) || request.info || "No description in the policy";
   const restrictions = countRestrictions(text);
   const apps = knownApps.filter((app) => mentions(text, app));
 
@@ -293,12 +292,7 @@ function RequestHeader({
           </p>
         </div>
       </div>
-      <div className={`prf-card ${request.status}`}>
-        <p title={summary}>
-          <Icon name="policy" />
-          <b>Summary</b>
-          <span>{summary}</span>
-        </p>
+      <div className="prf-card">
         <dl>
           <ProfileFact
             icon="clock"

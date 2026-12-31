@@ -13,7 +13,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Icon } from "@/components/ui/icon";
 import type { ToolDetail, ToolIntent } from "@/lib/api/tools";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
-import { periodLabels, periodName } from "@/lib/ranges";
+import { periodName } from "@/lib/ranges";
 import { agentHref, type Period } from "@/lib/routes";
 import { useOpenIntent } from "@/lib/use-open-intent";
 import { useLater } from "@/lib/use-later";
@@ -48,7 +48,6 @@ export function ToolView({ detail, range }: { detail: ToolDetail; range: Period 
   const agents = toToolAgents(tool.agents, useLater(detail.scores, []));
   const [tab, setTab] = useState<TabKey>("all");
   const shares = checkShares(tool.byCheck);
-  const { current } = periodLabels(range);
   const period = periodName(range);
 
   const rowsOf = (key: TabKey) =>
@@ -56,18 +55,12 @@ export function ToolView({ detail, range }: { detail: ToolDetail; range: Period 
       ? intents
       : intents.filter(({ incidents }) => incidents.some((item) => splitKeyOf(item) === key));
   const countOf = (key: TabKey) => (key === "agents" ? agents.length : rowsOf(key).length);
-  const [busiest] = tool.agents.toSorted((a, b) => b.calls - a.calls);
 
   return (
     <>
       <ProfileHeader
         tile={{ icon: "tool" }}
         name={tool.name}
-        summary={
-          busiest
-            ? `Called ${formatCount(tool.calls, "time")} ${current}, the most by ${busiest.name}.`
-            : `No agent called it ${current}.`
-        }
         subtitle={
           <>
             <span className="mono fa-el">{tool.id}</span>

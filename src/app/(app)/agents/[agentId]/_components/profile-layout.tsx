@@ -15,7 +15,7 @@ import { AppLogo } from "@/components/ui/app-logo";
 import { CopyButton } from "@/components/ui/copy-button";
 import { riskRank, risks } from "@/config/checks";
 import type { AgentDetail } from "@/lib/api/agents";
-import { formatCount, formatMinutesAgo, formatNumber, shortenId } from "@/lib/format";
+import { formatCount, formatMinutesAgo, shortenId } from "@/lib/format";
 import { periodName } from "@/lib/ranges";
 import { type Period, toolHref } from "@/lib/routes";
 import { useOpenIntent } from "@/lib/use-open-intent";
@@ -53,10 +53,8 @@ export function ProfileLayout({
         tile={{ icon: "agentsBot" }}
         name={agent.name}
         badges={agent.isRevoked ? <span className="tag">Revoked</span> : null}
-        tone={agent.isRevoked ? "rejected" : undefined}
         subtitle={agent.owner ? `Deployed by ${agent.owner}` : "Nobody is recorded as its owner"}
         actions={actions}
-        summary={`${formatCount(agent.totalInteractions, "interaction")} since it was created, ${formatNumber(agent.totalIncidents)} with an incident.`}
       >
         <ProfileFact
           icon="clock"

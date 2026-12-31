@@ -16,10 +16,9 @@ import type { Combos } from "@/lib/api/combos";
 import type { ApiResult } from "@/lib/api/types";
 import type { UserDetail } from "@/lib/api/users";
 import { formatCount, formatMinutesAgo, formatNumber } from "@/lib/format";
-import { periodLabels } from "@/lib/ranges";
 import type { Period } from "@/lib/routes";
 
-import { formatDay, shareText, TOP_APPS, userSummary } from "../_lib";
+import { formatDay, shareText, TOP_APPS } from "../_lib";
 import { CombosCard, CombosLoading } from "./combos-card";
 import { IncidentTrend } from "./incident-trend";
 import {
@@ -66,7 +65,7 @@ export function UserView({
 
   return (
     <>
-      <UserHeader detail={detail} range={range} />
+      <UserHeader detail={detail} />
 
       {user.intents ? (
         <div className="usr-two max-lg:!grid-cols-1">
@@ -109,13 +108,12 @@ const access = {
   unknown: { value: "Unknown", detail: "The admin server didn’t answer" },
 };
 
-function UserHeader({ detail, range }: { detail: UserDetail; range: Period }) {
-  const { user, isAllowed, canManage, deployedAgents, apps, agents } = detail;
+function UserHeader({ detail }: { detail: UserDetail }) {
+  const { user, isAllowed, canManage, deployedAgents, apps } = detail;
   const { confirm } = useOverlays();
   const [save, isSaving] = useSave();
   const [didIndex, setDidIndex] = useState(0);
   const did = user.dids[didIndex];
-  const { current } = periodLabels(range);
   const lastActive = user.lastActiveMinutesAgo;
   const isRevoked = isAllowed === false;
   const status = isAllowed === null ? access.unknown : isAllowed ? access.allowed : access.revoked;
@@ -143,7 +141,6 @@ function UserHeader({ detail, range }: { detail: UserDetail; range: Period }) {
     <ProfileHeader
       tile={{ letter: user.name.charAt(0).toUpperCase() }}
       name={user.name}
-      tone={isRevoked ? "rejected" : undefined}
       badges={
         <>
           {user.isYou ? <span className="tag">You</span> : null}
@@ -167,14 +164,6 @@ function UserHeader({ detail, range }: { detail: UserDetail; range: Period }) {
           </Button>
         )
       }
-      summary={userSummary({
-        isRevoked,
-        intents: user.intents,
-        hasBeenActive: lastActive !== null,
-        agents,
-        apps,
-        when: current,
-      })}
     >
       <ProfileFact
         icon="clock"
